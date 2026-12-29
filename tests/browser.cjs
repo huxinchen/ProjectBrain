@@ -1,0 +1,91 @@
+const {chromium}=require('playwright-core');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
+const {spawn}=require('node:child_process');
+const base=fs.mkdtempSync(path.join(os.tmpdir(),'pbtest-')), work=path.join(base,'我的项目');
+const capture=process.env.CAPTURE;
+if(capture)fs.mkdirSync('.work',{recursive:true});
+async function check(b,round){
+ const headless=['--data',path.join(base,'index'),'--headless'];
+ const sub=process.env.APP?spawn(process.env.APP,headless,{windowsHide:true}):
+   spawn('.venv/Scripts/python.exe',['-X','utf8','app.py',...headless],{windowsHide:true});
+ sub.stderr.on('data',x=>console.warn(x.toString().slice(0,450)));
+ const p=await b.newPage({viewport:{width:1440,height:960},acceptDownloads:false});
+ const errors=[],external=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ p.on('request',r=>{if(!r.url().startsWith('http://127.0.0.1:'))external.push(r.url())});
+ p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,180))});
+ const wait=sel=>p.waitForSelector(sel,{timeout:20000});
+ const click=sel=>p.locator(sel).first().click({timeout:5000});
+ const act=(k,id='')=>'[data-act="'+k+'"]'+(id?'[data-id="'+id+'"]':'');
+ const get=sel=>p.locator(sel).first().innerText();
+ async function snap(s){
+  if(capture)await p.screenshot({path:'.work/'+s+'.png',animations:'disabled'});
+ }
+ let url;
+ try{
+  url=await new Promise((res,rej)=>{
+   let buf='';
+   const timer=setTimeout(()=>rej(Error('startup timeout')),30000);
+   sub.stdout.on('data',d=>{buf+=d.toString();if(buf.includes('\n')){clearTimeout(timer);res(buf.trim().split('\n')[0])}});
+   sub.on('error',rej);sub.on('exit',code=>{clearTimeout(timer);rej(Error('startup error '+code))});
+  });
+  await p.goto(url,{timeout:20000});
+  await wait('.cards .project');
+  await p.evaluate(()=>document.fonts.ready);
+  if(round===1){
+   await p.waitForTimeout(capture?3500:600);
+   assert.match(await get('.engine'),/本地 AI 已就绪/);
+   await snap('home');
+   assert.equal(await p.locator('article').count(),6);
+   for(const w of [1280,1040,390,320]){
+    await p.setViewportSize({width:w,height:800});
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),w);
+    if(w===390||w===1280)await snap('w'+w);
+   }
+   await p.setViewportSize({width:1336,height:860});
+   await click('.pin');await click(act('tab','pinned'));assert.equal(await p.locator('article').count(),1);
+   await click(act('list'));await click(act('grid'));
+   await click('.project h3 button');
+   await wait('#evidence .file');await snap('detail');
+   await click('#evidence .file');await wait('.preview');await click(act('close'));
+   await p.fill('#q','运动动作复盘');await p.press('#q','Enter');
+   await wait('.file');assert.match(await get('article h3'),/羽迹/);
+   await click(act('nav','match'));await click(act('question','0'));await wait('.result');
+   assert.ok(await p.locator('#matched .file').count()>0);
+   assert.match(await get('.result h3'),/图核/);await snap('match');
+   await click(act('draft'));assert.match(await p.inputValue('#draft'),/图核/);await click(act('close'));
+   await click(act('nav','dups'));await wait('details');assert.equal(await p.locator('details').count(),2);
+   await click(act('nav','versions'));await wait('.version');assert.match(await get('#content'),/2.1.0-dev/);
+   await click(act('lang'));assert.match(await get('h1'),/Versions/);
+   await click(act('nav','projects'));await click(act('tab','repo'));assert.equal(await p.locator('article').count(),3);
+   await click(act('tab','all'));await snap('en');
+   await click(act('add'));await p.fill('#path',work);
+   await click(act('start'));
+   await wait('.project:has-text("nebula")');
+   await click(act('nav','files'));await wait('.file');await snap('files');
+   assert.match(await get('#content'),/notes.md/);
+   await p.fill('#q','销售回款');await p.press('#q','Enter');await wait('.file');assert.match(await get('.file'),/notes.md/);
+   await click(act('nav','settings'));assert.match(await get('.rootrow'),/我的项目/);await snap('settings');
+  }else{
+   assert.match(await get('article h3'),/nebula/);assert.equal(await p.getAttribute('html','lang'),'en');
+   await click(act('nav','settings'));await click(act('clear'));await click(act('confirm'));
+   await wait('.empty');await click(act('library'));await click(act('switch','demo'));await wait('.project');
+  }
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+  console.log('pass',round,'external requests',external.length);
+ }catch(e){
+  console.warn('Errors:',errors,'UI:',await p.locator('body').innerText().then(s=>s.slice(0,470)).catch(()=>'-'));
+  await snap('fault');throw e
+ }finally{
+  if(url)await p.evaluate(async()=>fetch('/api/quit',{method:'POST',headers:{'Content-Type':'application/json','X-ProjectBrain':sessionStorage.getItem('access')},body:'{}'})).catch(()=>{});
+  if(sub.exitCode===null)await new Promise(res=>{const tm=setTimeout(()=>{sub.kill();res()},5000);sub.once('exit',()=>{clearTimeout(tm);res()})});
+  await p.close()
+ }
+}
+(async()=>{
+ fs.mkdirSync(path.join(work,'nebula'),{recursive:true});
+ fs.writeFileSync(path.join(work,'nebula','package.json'),JSON.stringify({name:'nebula',version:'3.2.1',description:'Sales tracking'}));
+ fs.writeFileSync(path.join(work,'nebula','notes.md'),'销售回款 test');
+ const b=await chromium.launch({channel:'chrome',headless:true});
+ try{await check(b,1);await check(b,2)}finally{await b.close()}
+})().catch(e=>{console.error(e.message.slice(0,500));process.exitCode=1})
