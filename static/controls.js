@@ -38,7 +38,7 @@ const metric=(a,b)=>`<div class="metric"><small>${a}</small><b>${b}</b></div>`;
 function settingsPage(){
  return heading(names().settings,'',add())+
  `<div class="sub">${t('个人库目录','My folders')} <span>${t('仅索引选定目录','Selected folders only')}</span></div>
- <section class="panel">${state.folders.length?state.folders.map((p,i)=>`<div class="rootrow">${icon('folder')}<span>${esc(p)}</span>${btn('remove','',t('移除','Remove'),'plain',i)}</div>`).join(''):`<p class="inset">${t('还没有添加目录。示例与个人文件分开保存。','No folders yet. Sample data stays separate.')}</p>`}</section>
+ <section class="panel">${state.folders.length?state.folders.map((p,i)=>`<div class="rootrow">${icon('folder')}<span>${esc(p)}</span>${btn('folder-open','files',t('浏览','Browse'),'',i)}${btn('remove','',t('移除','Remove'),'plain',i)}</div>`).join(''):`<p class="inset">${t('还没有添加目录。示例与个人文件分开保存。','No folders yet. Sample data stays separate.')}</p>`}</section>
  <div class="sub">${info.demo?t('示例库','My samples'):t('个人库','My library')}<span>${t('最后扫描','Last scan')} ${date(info.updated)}</span></div>
  <div class="panel inset"><div class="metrics">${metric(t('已索引文件','Files'),num(info.files))}${metric(t('文件总大小','Total size'),bytes(info.size))}${metric(t('提取文本','Text previews'),num(info.read))}${metric(t('语义向量','Embeddings'),num(info.embeddings))}</div>
  <p>${t('最近一次耗时','Last scan')} ${info.elapsed}s　·　${t('复用','Reused')} ${num(info.reused)}　·　${t('跳过','Excluded')} ${num(info.skipped)}　·　${t('读取受限','Read limits')} ${num(info.warnings)}</p>
@@ -111,7 +111,7 @@ async function showFile(id){
 }
 function progress(j){
  const area=$('#progress');if(!area)return;
- const label={visual:t('分析图片与文字','Reading images and text'),walk:t('扫描文件','Indexing files'),hash:t('核验重图与文件','Checking duplicates'),project:t('分析项目','Analyzing projects'),embed:t('生成语义索引','Embedding content'),save:t('正在保存','Saving')};
+ const label={repair:t('补建语义索引','Restoring semantic search'),visual:t('分析图片与文字','Reading images and text'),walk:t('扫描文件','Indexing files'),hash:t('核验重图与文件','Checking duplicates'),project:t('分析项目','Analyzing projects'),embed:t('生成语义索引','Embedding content'),save:t('正在保存','Saving')};
  area.innerHTML=`<div class="progress"><i class="spinner"></i><span>${j.sample?t('示例库 · ','Samples · '):''}${label[j.phase]||''}　${num(j.done||0)}${j.total?' / '+num(j.total):''}</span><small>${esc(j.note)}</small>${btn('cancel','',t('取消','Cancel'),'plain')}</div>`
 }
 async function watch(j){
@@ -124,7 +124,9 @@ async function watch(j){
     j=await api('status')
   }
   await load(false);
-  if(j.error)toast(messages()[j.error]||messages().failed);
+  if(j.error==='vectorfailed')toast(t('语义索引未能完成。仍可按文件名和正文搜索，稍后可更新索引重试。','Semantic indexing failed. Keyword search is available. Rescan to retry.'));
+  else if(j.error)toast(messages()[j.error]||messages().failed);
+  else if(j.repair)toast(t('语义索引已恢复','Semantic search restored'));
   else toast(info.capped?t('已到扫描上限，请缩小目录。','Index limit reached. Choose a smaller folder.'):t('索引完成 · '+num(info.files)+' 个文件','Indexed '+num(info.files)+' files'))
  }finally{watching=false}
 }
@@ -148,6 +150,7 @@ async function act(x,el){
  if(x.startsWith('new-'))return newAct(x,el);
  if(x.startsWith('v2-'))return studioAct(x,el);
  if(x==='close'){close();return}
+ if(x==='folder-open')return openFolder(Number(id));
  if(x==='nav'||x==='settings'){go(x==='nav'?id:'settings');return}
  if(x==='lang'){prefs.en=en=!en;document.documentElement.lang=en?'en':'zh-CN';draw();await persist();return}
  if(x==='menu'||x==='hidenav'){document.body.classList.toggle('expanded',x==='menu');return}
@@ -167,7 +170,7 @@ async function act(x,el){
   if(pending.op==='quit'){await api('quit');close();shell.innerHTML=empty('check',t('已退出','Workspace closed'),t('可关闭本页，使用 ProjectBrain 重新打开。','Close this tab and reopen via the launcher.'));return}
   await startScan(pending.op,pending.d);return
  }
- if(x==='clearq'){go('projects');$('#q').focus();return}
+ if(x==='clearq'){searchTarget('');$('#q').focus();return}
  if(x==='tab'){tab=id;render();return}
  if(x==='kind'){kind=id;offset=0;render();return}
  if(x==='list'||x==='grid'){prefs.layout=layout=x;render();await persist();return}
@@ -202,7 +205,7 @@ document.addEventListener('input',e=>{
   timer=setTimeout(()=>{
    if(e.isComposing||!e.target.isConnected)return;
    const pos=e.target.selectionStart;
-   go(val.trim()?'search':'projects',{q:val});$('#q').focus();$('#q').setSelectionRange(pos,pos);
+   searchTarget(val);$('#q').focus();$('#q').setSelectionRange(pos,pos);
   },300)
  }
 });
@@ -214,7 +217,7 @@ document.addEventListener('keydown',e=>{
   return
  }
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#q')?.select()}
- if(e.key==='Enter'&&e.target.id==='q'){clearTimeout(timer);const val=e.target.value;go(val.trim()?'search':'projects',{q:val});$('#q').focus()}
- if(e.key==='Escape'){document.body.classList.remove('expanded');if(q)go('projects')}
+ if(e.key==='Enter'&&e.target.id==='q'){clearTimeout(timer);const val=e.target.value;searchTarget(val);$('#q').focus()}
+ if(e.key==='Escape'){document.body.classList.remove('expanded');if(q)searchTarget('')}
 });
 load(true).catch(e=>{shell.innerHTML=empty('info',messages()[e.message]||messages().offline)})

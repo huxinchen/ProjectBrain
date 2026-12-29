@@ -107,11 +107,25 @@ async function check(b,round){
    await p.fill('#q','销售回款');await p.press('#q','Enter');await wait('.file');assert.match(await get('.file'),/notes.md/);
    await p.fill('#q','CASE-99881');await p.press('#q','Enter');await wait('.file');await click('.file');await wait('.preview mark');
    assert.equal(await get('.preview mark'),'CASE-99881');await click(act('close'));
+   await click(act('add'));await p.fill('#path',work+'归档_2');await click(act('start'));
+   await wait('.indexedRoot:has-text("我的项目归档_2")');
+   await click(act('nav','folders'));await wait('.rootStats:has-text("38 files")');
+   assert.equal(await p.locator('.indexedRoot').count(),2);
+   await click(act('lang'));await snap('folders');
+   await click(act('folder-open','1'));await wait('.file');
+   assert.equal(await p.locator('.file').count(),36);
+   await click(act('next'));await wait('.file');assert.equal(await p.locator('.file').count(),2);
+   await p.fill('#q','CASE-99881');await p.press('#q','Enter');await wait('.empty');
+   await p.fill('#q','NOTE-18888');await p.press('#q','Enter');await wait('.file');
+   assert.equal(await p.locator('.file').count(),1);
+   await click(act('clearq'));await wait('.file');assert.match(await get('h1'),/我的项目归档_2/);
+   await click(act('lang'));await click(act('nav','projects'));await click('.folderHint');await wait('.indexedRoot');
    await click(act('nav','settings'));assert.match(await get('.rootrow'),/我的项目/);await snap('settings');
-   await p.locator('#autoindex').check();await wait('p:has-text("Watching 1 / 1")');
+   await p.locator('#autoindex').check();await wait('p:has-text("Watching 2 / 2")');
    await p.selectOption('#runtime','cpu');await click(act('new-mode'));await p.waitForSelector('#status:has-text("Runtime changed")');
   }else{
    assert.match(await get('.rec b'),/nebula/);assert.equal(await p.getAttribute('html','lang'),'en');
+   await wait('.indexedRoot:has-text("38 files")');assert.equal(await p.locator('.indexedRoot').count(),2);
    await click(act('nav','settings'));assert.equal(await p.inputValue('#runtime'),'cpu');assert.equal(await p.isChecked('#autoindex'),true);await click(act('clear'));await click(act('confirm'));
    await wait('.empty');await click(act('library'));await click(act('switch','demo'));await wait('.rec');
   }
@@ -128,6 +142,8 @@ async function check(b,round){
 }
 (async()=>{
  fs.mkdirSync(path.join(work,'nebula'),{recursive:true});
+ fs.mkdirSync(work+'归档_2');
+ for(let i=0;i<38;i++)fs.writeFileSync(path.join(work+'归档_2','note-'+i+'.txt'),'NOTE-'+(18888+i));
  fs.writeFileSync(path.join(work,'loose.txt'),'invoice no. 1024');
  fs.writeFileSync(path.join(work,'nebula','package.json'),JSON.stringify({name:'nebula',version:'3.2.1',description:'Sales tracking'}));
  fs.writeFileSync(path.join(work,'nebula','notes.md'),'销售回款 test');

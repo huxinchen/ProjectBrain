@@ -1,4 +1,8 @@
-# ProjectBrain · 项目大脑 2.1
+# ProjectBrain · 项目大脑 2.1.1
+
+**目录库** 展示所有已添加的目录，包括没有项目入口的普通文档文件夹。点击目录后，顶部搜索只查这个目录及其子目录。“项目库”仍然只列出已识别的项目。已有个人索引缺少语义向量时，启动后会从本地索引中的摘要补建，无需重复添加目录。
+
+**Folders** lists all indexed roots, including plain document folders. Open a folder to search within it and its descendants. Projects shows recognized projects only. Missing search embeddings are rebuilt from existing indexed excerpts at startup.
 
 在 Windows 本机整理项目和资料，按描述找文件、搜图片、比较版本、核实交付清单。界面可切换简体中文和英语。[中文使用说明](使用说明.txt)
 
@@ -51,7 +55,7 @@ python -m venv .venv
 
 ## Verify and package
 
-Use a fresh checkout with full assets, Git, Chrome, Node.js and PowerShell. The browser test uses a temporary index and repository. Set APP to an executable to exercise a packaged build. Set CAPTURE=1 to save screenshots locally. Build outputs under release/win-2.1 are disposable. The build includes the contents of static, generated examples, models and local-ai. Do not put private data in those folders.
+Use a fresh checkout with full assets, Git, Chrome, Node.js and PowerShell. The browser test uses a temporary index and repository. Set APP to an executable to exercise a packaged build. Set CAPTURE=1 to save screenshots locally. Build outputs under release/win-2.1.1 are disposable. The build includes the contents of static, generated examples, models and local-ai. Do not put private data in those folders.
 
 ~~~powershell
 .venv\Scripts\python.exe -X utf8 -m unittest discover -s tests

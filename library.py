@@ -11,6 +11,7 @@ import json
 import hashlib
 import re
 import heapq
+from bisect import bisect_right
 from extract import kind_of, extract, excluded, special, file_stamp, same_file
 from projects import detect, describe, pid, FILE_VER, sort_version
 from semantic import scores, keywords, file_rank, rank_projects,parse_question,requested_text
@@ -92,6 +93,57 @@ class Library:
             """)
             old=c.execute("SELECT body FROM snapshot").fetchone()
             self.info=json.loads(old[0]) if old else self.empty()
+        self._folder_cache=(None,[])
+    def folder_stats(self):
+        """Count all indexed paths, including files outside recognized projects."""
+        with self.lock:
+            if self._folder_cache[0] is self.info:return self._folder_cache[1]
+            roots=self.info['roots']
+            result=[dict(total=0,size=0,counts=Counter()) for _ in roots]
+            if len(roots)==1:
+                result[0].update(total=self.info['files'],size=self.info['size'],counts=self.info['counts'])
+            elif roots:
+                prefixes={os.path.join(root,''):i for i,root in enumerate(roots)}
+                ordered=sorted(prefixes)
+                with closing(self.db()) as c:
+                    for path,kind,size in c.execute('SELECT path,kind,size FROM files'):
+                        k=bisect_right(ordered,path)-1
+                        if k<0 or not path.startswith(ordered[k]):continue
+                        record=result[prefixes[ordered[k]]]
+                        record['total']+=1
+                        record['size']+=size
+                        record['counts'][kind]+=1
+            self._folder_cache=(self.info,result)
+            return result
+    def missing_vectors(self):
+        if self.demo or not self.info['files'] or self.model.failed:return False
+        if self.info.get('vectorCheck')==self.info['updated']:return False
+        with closing(self.db()) as c:
+            return c.execute('SELECT count(*) FROM files WHERE vec IS NOT NULL').fetchone()[0] < min(self.info['files'],EMBED_CAP)
+    def repair_vectors(self,notify,stop):
+        """Backfill only missing embeddings from indexed excerpts. Preserve the scan."""
+        with closing(self.db()) as c:
+            rows=c.execute("""SELECT id,name,substr(txt,1,650) AS snippet,vec IS NULL AS missing
+                FROM files ORDER BY CASE WHEN lower(name) LIKE 'readme%' THEN 0
+                WHEN txt<>'' AND kind='doc' THEN 1 WHEN txt<>'' THEN 2 ELSE 3 END,
+                modified DESC,rowid LIMIT ?""",(EMBED_CAP,)).fetchall()
+            pending=[(r['id'],r['name']+' '+(r['snippet'] or '')) for r in rows if r['missing']]
+            additions=[]
+            for batch in chunks(pending):
+                if stop.is_set():raise Stop
+                notify(dict(phase='repair',done=len(additions),total=len(pending),note=''))
+                vscores=self.model.encode([v for _,v in batch])
+                if len(vscores)!=len(batch) or not all(vscores):raise Problem('vectorfailed')
+                additions.extend((ident,vec) for (ident,_),vec in zip(batch,vscores))
+            if stop.is_set():raise Stop
+            with self.lock,c:
+                c.executemany('UPDATE files SET vec=? WHERE id=? AND vec IS NULL',((v,k) for k,v in additions))
+                c.executemany('INSERT OR REPLACE INTO semantic(id,vec) VALUES(?,?)',additions)
+                updated=dict(self.info,embeddings=c.execute('SELECT count(*) FROM semantic').fetchone()[0],
+                             vectorCheck=self.info['updated'])
+                c.execute('UPDATE snapshot SET body=?',(json.dumps(updated,ensure_ascii=False),))
+                if stop.is_set():raise Stop
+            self.info=updated
     def db(self):
         db=sqlite3.connect(self.file,timeout=8)
         db.row_factory=sqlite3.Row
@@ -286,7 +338,7 @@ class Library:
                 if stop.is_set():raise Stop
             self.info=info
 
-    def query(self,q='',kind='',owner='',page=0,brief=False):
+    def query(self,q='',kind='',owner='',page=0,brief=False,root=''):
         q=q.strip()[:900]
         if brief:q=requested_text(q)
         recent=bool(re.search(r'最近(?:修改|更新)|近期更新|recently modified',q,re.I))
@@ -296,15 +348,22 @@ class Library:
         tokens=keywords(q)
         n=36
         with self.lock,closing(self.db()) as c:
+            if root and root not in self.info['roots']:raise Problem('gone')
+            prefix=os.path.join(root,'') if root else ''
             sims=scores(vec,c.execute('SELECT id,vec FROM semantic')) if vec else {}
+            if prefix and sims:
+                scoped={r['id'] for r in c.execute('SELECT id FROM files WHERE substr(path,1,?)=?',(len(prefix),prefix))}
+                sims={k:v for k,v in sims.items() if k.startswith('p') or k in scoped}
             cutoff=max(.858,max((v for k,v in sims.items() if not k.startswith('p')),default=0)-.027)
             projects=self.info['projects']
+            if prefix:projects=[p for p in projects if p['path']==root or p['path'].startswith(prefix)]
             if window:projects=[p for p in projects if window[0]<=p['mtime']<window[1]]
             ranks=rank_projects(projects,sims,q,brief,strict) if q else [{'id':p['id']} for p in projects[:10]] if (window or recent) and not brief else []
             if brief and not ranks:
                 return dict(files=[],total=0,more=False,matches=[],ai=bool(vec),window=window,strict=strict)
             if brief:n=5
             filters,values=[],[]
+            if prefix:filters.append('substr(path,1,?)=?');values.extend([len(prefix),prefix])
             if brief:
                 filters.append('pid IN ('+','.join('?' for r in ranks)+')')
                 values.extend(r['id'] for r in ranks)

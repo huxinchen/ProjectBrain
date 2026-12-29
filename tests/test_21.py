@@ -53,6 +53,36 @@ class Relevance(unittest.TestCase):
             a.api('prefs',{'en':True})
             self.assertEqual(Controller(home).api('state',{})['runtime'],'cpu')
             with self.assertRaises(Problem):a.api('runtime',{'mode':'unknown'})
+    def test_plain_directories_and_recovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home=Path(tmp)/'index'
+            roots=[Path(tmp)/name for name in ['docs_1','docs_12','empty']]
+            for root in roots:root.mkdir()
+            (roots[0]/'nested').mkdir()
+            (roots[0]/'nested'/'note.md').write_text('ID-99989',encoding='utf8')
+            (roots[1]/'ticket.txt').write_text('ID-99989',encoding='utf8')
+            paths=list(map(str,roots))
+            lib=Library(home,Embedder(folder=home))
+            lib.scan(paths,lambda _:None,threading.Event())
+            self.assertEqual(lib.info['embeddings'],0)
+            before=lib.info['updated']
+            self.assertEqual([r['total'] for r in lib.folder_stats()],[1,1,0])
+            self.assertEqual(lib.query('ID-99989',root=paths[0])['files'][0]['name'],'note.md')
+            self.assertEqual(lib.query(root=paths[2])['total'],0)
+            with self.assertRaises(Problem):lib.query(root=str(Path(tmp)))
+            lib.model=self.db.model
+            self.assertTrue(lib.missing_vectors())
+            stop=threading.Event()
+            stop.set()
+            from library import Stop
+            with self.assertRaises(Stop):lib.repair_vectors(lambda _:None,stop)
+            self.assertEqual(lib.info['embeddings'],0)
+            lib.repair_vectors(lambda _:None,threading.Event())
+            reopened=Library(home,self.db.model)
+            self.assertFalse(reopened.missing_vectors())
+            self.assertEqual(reopened.info['embeddings'],2)
+            self.assertEqual(reopened.info['updated'],before)
+            self.assertEqual(reopened.info['roots'],paths)
 
 @unittest.skipUnless(os.name=='nt','Windows no-overwrite rename semantics')
 class FilingTest(unittest.TestCase):

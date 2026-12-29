@@ -19,3 +19,22 @@
 .photoMode{font-size:13px}
 @media(max-height:840px){.sidebar section{padding-top:12px}.sidebar .nav{min-height:35px;margin:1px 0}.sidebar .brand{min-height:56px;height:64px}.sidebar .engine{padding:7px 9px}}
 @media(max-width:675px){.modebox select{flex-basis:100%}.moveRow{padding:10px;gap:7px}.scope strong{font-size:12px}.scope select{flex-basis:110px}.undo>div{flex-wrap:wrap}.heading .actions{gap:7px}}
+.indexedFolders{margin:0 0 10px}
+.indexedRoot{display:flex;gap:15px;width:100%;align-items:center;text-align:left;padding:15px 19px}
+.indexedRoot+.indexedRoot{border-top:1px solid var(--line)}
+.indexedRoot:hover,.folderHint:hover{background:#f5f5ff}
+.indexedRoot>i{display:grid;place-items:center;width:41px;height:41px;flex-shrink:0;color:var(--violet);background:var(--tint);border-radius:11px}
+.indexedRoot span{flex:1;min-width:0}
+.indexedRoot b,.indexedRoot small{display:block}
+.indexedRoot b{font-size:15px;overflow-wrap:anywhere}
+.indexedRoot small,.rootNote,.scopePath{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+.indexedRoot small{margin-top:3px}
+.indexedRoot .rootStats{flex:0 0 auto;text-align:right}
+.rootStats b{font-size:13px;font-weight:550}
+.indexedRoot>.ic{color:var(--soft)}
+.folderHint,.scopePath{display:flex;align-items:center;gap:9px;text-align:left;padding:11px 13px;border-radius:10px;background:var(--side);font-size:13px}
+.folderHint{margin-bottom:16px;width:100%;color:var(--violet)}
+.folderHint .ic:last-child{margin-left:auto}
+.rootNote{margin:9px 0 16px}
+@media(max-height:900px){.sidebar .spacer{min-height:10px}.sidebar section:not(.last){padding-top:10px}.sidebar .nav{min-height:34px;margin:1px 0}}
+@media(max-width:650px){.indexedRoot{gap:9px;padding:12px;flex-wrap:wrap}.indexedRoot span:not(.rootStats){flex-basis:calc(100% - 55px)}.indexedRoot .rootStats{display:flex;align-items:center;gap:8px;margin-left:50px;flex:1;text-align:left}.rootStats b,.rootStats small{font-size:12px;margin:0}.scopePath span{min-width:0}.rootrow{flex-wrap:wrap}.rootrow span{flex-basis:70%}}

@@ -46,6 +46,11 @@ class Embedder:
         with self.lock:
             self.session=None
             self.tok=None
+    def retry(self):
+        with self.lock:
+            self.session=None
+            self.tok=None
+            self.failed=not all((self.folder/s).is_file() for s in ('tokenizer.json','model_quantized.onnx'))
     def encode(self,texts,query=False):
         if self.failed:return [None]*len(texts)
         try:

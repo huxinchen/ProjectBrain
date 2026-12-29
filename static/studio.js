@@ -32,6 +32,7 @@ function dashboard(){
   return `<button class="track" data-act="nav" data-id="delivery"><span>${auditNames()[k]}</span><i><b style="width:${n*100/Math.max(1,ps.length)}%"></b></i><small>${n} / ${ps.length}</small></button>`
  }).join('')}<small class="footnote">${t('按文件名统计发现相应材料的项目数量。','Projects with matching file names.')}</small></section>`;
  return html+`<div class="stats">${stats.map(([k,n,label,note])=>`<button data-act="nav" data-id="${k}"><i>${icon(k,21)}</i><span>${label}</span><b>${num(n)}</b><small>${note}</small></button>`).join('')}</div>
+ ${folderPanel()}
  <div class="dashgrid"><div>
  <div class="sub">${t('最近更新','Recent projects')}${vLink('projects',t('全部项目','All projects'))}</div>
  ${ps.length?`<div class="panel recent">${ps.slice(0,5).map(p=>`<button class="rec" data-act="project" data-id="${p.id}">${art(p)}<span><b>${esc(title(p))}</b><small>${esc(desc(p))}</small></span><small>${date(p.mtime)}</small>${icon('next',15)}</button>`).join('')}</div>`:empty('files',t('已索引普通文件','Files indexed'),t('可直接搜索文件或图片。','Search your files and images.'),btn('nav','files',names().files,'','files'))}

@@ -6,7 +6,7 @@ import hashlib,shutil,sys,os
 
 ROOT=Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
-out=ROOT/'release'/'win-2.1'
+out=ROOT/'release'/'win-2.1.1'
 app=out/'ProjectBrain'
 assert (app/'ProjectBrain.exe').is_file()
 shutil.copytree(ROOT/'local-ai',app/'local-ai',dirs_exist_ok=True,ignore=shutil.ignore_patterns('custom.gguf'))

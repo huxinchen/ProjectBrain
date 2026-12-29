@@ -23,7 +23,7 @@ import vision_search
 
 HERE=Path(__file__).resolve().parent
 STATIC=HERE/'static'
-VERSION='2.1.0'
+VERSION='2.1.1'
 DATA=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'ProjectBrain-v2'
 MIMES={'index.html':'text/html','style.css':'text/css','app.js':'text/javascript','art.js':'text/javascript','logo.svg':'image/svg+xml'}
 
@@ -52,11 +52,12 @@ class Controller:
         self.chat.mode=self.prefs.get('runtime','eco')
         if self.chat.mode=='custom' and not (CHAT_DIR/'custom.gguf').is_file():self.chat.mode='eco'
         if self.active.demo:self.ensure_demo()
+        elif self.user.missing_vectors():self.start(self.user,self.user.info['roots'],repair=True)
         elif self.prefs.get('automatic'):self.changes.arm(self.user.info['roots'],self.home,True)
     def ensure_demo(self):
         if self.demo.info['roots']!=[str(EXAMPLES)] or (not self.model.failed and not self.demo.info['embeddings']):
             self.start(self.demo,[])
-    def start(self,lib,paths):
+    def start(self,lib,paths,repair=False):
         with self.job_lock:
             if self.job['running']:raise Problem('busy')
             self.filing.plan=None
@@ -64,16 +65,19 @@ class Controller:
             if not lib.demo and self.prefs.get('automatic'):self.changes.arm(paths,self.home)
             self.stop.clear()
             seq=self.job['seq']+1
-            status=dict(running=True,phase='walk',done=0,total=0,note='',seq=seq,error='',sample=lib.demo)
+            status=dict(running=True,phase='repair' if repair else 'walk',done=0,total=0,note='',seq=seq,error='',sample=lib.demo,repair=repair)
             self.job=status
             def update(fields):
                 self.job={**status,**fields}
             def run():
                 error=''
                 try:
-                    lib.scan(paths,update,self.stop)
+                    if repair:lib.repair_vectors(update,self.stop)
+                    else:
+                        if self.model.failed:self.model.retry()
+                        lib.scan(paths,update,self.stop)
                     self.active=lib
-                    if not lib.demo:self.filing.prune(lib.info['roots'])
+                    if not lib.demo and not repair:self.filing.prune(lib.info['roots'])
                 except Stop:error='cancelled'
                 except Problem as e:error=str(e)
                 except Exception:
@@ -85,7 +89,7 @@ class Controller:
                     if self.chat.mode!='auto':vision_search.unload()
                     if error and not lib.demo and self.prefs.get('automatic'):
                         self.changes.arm(self.user.info['roots'],self.home)
-                    self.job=dict(running=False,phase='idle',seq=seq,error=error)
+                    self.job=dict(running=False,phase='idle',seq=seq,error=error,repair=repair)
             self.worker=threading.Thread(target=run,daemon=True)
             self.worker.start()
         return self.job
@@ -96,7 +100,7 @@ class Controller:
             return dict(info=lib.info,folders=self.user.info['roots'],job=self.job,model=not self.model.failed,
                 version=VERSION,canPick=bool(self.pick),home=str(self.home),prefs=self.prefs,chat=self.chat.available,
                 runtime=self.chat.mode,custom=(CHAT_DIR/'custom.gguf').is_file(),device=machine(self.home),
-                watched=len(self.changes.handles))
+                watched=len(self.changes.handles),folderStats=lib.folder_stats())
         if op=='autocheck':
             with self.job_lock:
                 if (self.job['running'] or self.shutdown.is_set() or self.active.demo or self.active!=lib
@@ -187,7 +191,7 @@ class Controller:
         if op=='preview':return lib.preview(str(d.get('id','')),bool(d.get('large')))
         if op=='compare':return lib.compare(str(d.get('a','')),str(d.get('b','')))
         if op in ('query','brief'):
-            return lib.query(str(d.get('q','')),str(d.get('kind','')),str(d.get('pid','')),max(0,min(2000,int(d.get('page',0)))),op=='brief')
+            return lib.query(str(d.get('q','')),str(d.get('kind','')),str(d.get('pid','')),max(0,min(2000,int(d.get('page',0)))),op=='brief',str(d.get('root','')))
         if op=='dups':return lib.duplicates(max(0,int(d.get('page',0))))
         if op=='file':return lib.file_data(str(d.get('id')))
         if op=='reveal':return lib.reveal(str(d.get('id')))
