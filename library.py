@@ -13,7 +13,7 @@ import re
 import heapq
 from extract import kind_of, extract, excluded, special, file_stamp, same_file
 from projects import detect, describe, pid, FILE_VER, sort_version
-from semantic import scores, keywords, file_rank, rank_projects,parse_question
+from semantic import scores, keywords, file_rank, rank_projects,parse_question,requested_text
 from insights import version_family, compare_entries
 import vision_search as vs
 import base64,io
@@ -194,22 +194,6 @@ class Library:
                         except (OSError,ValueError,OverflowError):
                             info['warnings']+=1
                     todo.extend(reversed(sub))
-            photos=sorted([r for r in rows if vs.ok(r)],key=lambda r:-r['modified'])[:600]
-            visual={r['id']:visual[r['id']] for r in photos if r['id'] in visual}
-            if vs.AVAILABLE:
-                for i,r in enumerate(photos):
-                    tick('visual',i,len(photos),r['name'])
-                    if r['id'] in visual:continue
-                    try:
-                        if not same_file(r):raise OSError
-                        vec,words=vs.analyze(r['path'])
-                        visual[r['id']]=vec
-                        r.update(txt=words,vec=None,flag='')
-                    except Exception:
-                        info['warnings']+=1
-                        r['flag']='unreadable'
-            info['images']=len(visual)
-            info['ocr']=sum(bool(r['txt']) for r in photos)
             candidates=[r for arr in hashes.values() if len(arr)>1 for r in arr]
             by_hash=defaultdict(list)
             for i,r in enumerate(candidates):
@@ -235,18 +219,47 @@ class Library:
             dups={r['id'] for a in redundant for r in a}
             for r in rows:
                 if r['id'] not in dups:r['sha']=''
+            photos=sorted([r for r in rows if vs.ok(r)],key=lambda r:-r['modified'])[:600]
+            visual={r['id']:visual[r['id']] for r in photos if r['id'] in visual}
+            known_images={r['sha']:(visual[r['id']],r['txt']) for r in photos if r['sha'] and r['id'] in visual}
+            if vs.AVAILABLE:
+                for i,r in enumerate(photos):
+                    tick('visual',i,len(photos),r['name'])
+                    if r['id'] in visual:continue
+                    try:
+                        if not same_file(r):raise OSError
+                        if r['sha'] and r['sha'] in known_images:
+                            vec,words=known_images[r['sha']]
+                        else:
+                            vec,words=vs.analyze(r['path'])
+                            if r['sha']:known_images[r['sha']]=(vec,words)
+                        if not same_file(r):raise OSError
+                        visual[r['id']]=vec
+                        r.update(txt=words,vec=None,flag='')
+                    except Exception:
+                        info['warnings']+=1
+                        r['flag']='unreadable'
+            info['images']=len(visual)
+            info['ocr']=sum(bool(r['txt']) for r in photos)
             passages=[]
+            semantic=[]
+            previous={p['id']:p for p in self.info['projects']}
             for j,p in enumerate(projects):
                 tick('project',j,len(projects))
                 docs=buckets[p['id']]
                 text=describe(p,docs,SAMPLES.get(Path(p['path']).name) if self.demo else None)
-                if j<500:passages.append(('p'+p['id'],text,None))
+                if j<500:
+                    key='p'+p['id']
+                    p['textKey']=hashlib.sha256(text.encode('utf-8','replace')).hexdigest()
+                    old=previous.get(p['id'],{})
+                    cached=c.execute('SELECT vec FROM semantic WHERE id=?',(key,)).fetchone() if p['textKey']==old.get('textKey') else None
+                    if cached:semantic.append((key,cached['vec']))
+                    else:passages.append((key,text,None))
             info['groups']=versions_for(projects,rows)
             info['projects']=sorted(projects,key=lambda p:-p['mtime'])
             def priority(r):
                 n=r['name'].lower()
                 return (0 if n.startswith('readme') else 1 if r['txt'] and r['kind']=='doc' else 2 if r['txt'] else 3,-r['modified'])
-            semantic=[]
             for row in sorted(rows,key=priority)[:EMBED_CAP]:
                 if row['vec']:semantic.append((row['id'],row['vec']))
                 else:passages.append((row['id'],row['name']+' '+row['txt'][:650],row))
@@ -275,6 +288,7 @@ class Library:
 
     def query(self,q='',kind='',owner='',page=0,brief=False):
         q=q.strip()[:900]
+        if brief:q=requested_text(q)
         recent=bool(re.search(r'最近(?:修改|更新)|近期更新|recently modified',q,re.I))
         q,window,strict=parse_question(q)
         phrase=not strict
@@ -287,8 +301,13 @@ class Library:
             projects=self.info['projects']
             if window:projects=[p for p in projects if window[0]<=p['mtime']<window[1]]
             ranks=rank_projects(projects,sims,q,brief,strict) if q else [{'id':p['id']} for p in projects[:10]] if (window or recent) and not brief else []
+            if brief and not ranks:
+                return dict(files=[],total=0,more=False,matches=[],ai=bool(vec),window=window,strict=strict)
             if brief:n=5
             filters,values=[],[]
+            if brief:
+                filters.append('pid IN ('+','.join('?' for r in ranks)+')')
+                values.extend(r['id'] for r in ranks)
             if kind:filters.append('kind=?');values.append(kind)
             if owner:filters.append('pid=?');values.append(owner)
             if window:filters.append('modified>=? AND modified<?');values.extend(window)
@@ -313,7 +332,8 @@ class Library:
                     files.append(dict(public(r),reason=reason,snippet=r['txt'][pos:pos+150]))
             return dict(files=files,total=total,more=total>(page+1)*n,matches=ranks,ai=bool(vec),window=window,strict=strict)
 
-    def images(self,q='',fid='',data=None,page=0):
+    def images(self,q='',fid='',data=None,page=0,expand=False):
+        q=q.strip()
         with self.lock,closing(self.db()) as c:
             refs=list(c.execute('SELECT id,vec FROM visual'))
             if fid:
@@ -330,13 +350,22 @@ class Library:
                 q=q.casefold().strip()
                 for f in c.execute('SELECT id,name,txt FROM files WHERE kind="image"'):
                     if q and (q in f['txt'].casefold() or q in f['name'].casefold()):ranks[f['id']]=1.1
-            names=[k for k,v in sorted(ranks.items(),key=lambda pair:-pair[1]) if k!=fid and (v>=.18 or data is not None or fid)] if (q or fid or data is not None) else [k for k,_ in refs]
+            # Keep direct OCR and filename matches. For CLIP use a floor plus a
+            # distance to the top visual hit, excluding the synthetic literal score.
+            visual_top=max((v for k,v in ranks.items() if k!=fid and v<=1.001),default=0)
+            cutoff=.18 if expand else max(.245,visual_top-.035)
+            if not expand and any(v>1.001 for v in ranks.values()):cutoff=1.001
+            if data is not None or fid:cutoff=0 if expand else max(.53,visual_top-.18)
+            names=[k for k,v in sorted(ranks.items(),key=lambda pair:-pair[1]) if k!=fid and v>=cutoff] if (q or fid or data is not None) else [k for k,_ in refs]
+            known={k for k,_ in refs}
             cards=[]
             for k in names[page*24:page*24+24]:
                 r=c.execute('SELECT * FROM files WHERE id=?',(k,)).fetchone()
                 if r:
                     item=public(r)
-                    item.update(text=r['txt'][:100],score=round(ranks[k],3) if k in ranks else None,similar=k in dict(refs))
+                    score=ranks.get(k)
+                    item.update(text=r['txt'][:100],score=round(score,3) if score is not None else None,similar=k in known,
+                                reason='literal' if score is not None and score>1.001 else 'reference' if fid or data is not None else 'visual' if q else '')
                     cards.append(item)
             return cards
 

@@ -38,6 +38,12 @@ TOPICS={
  'warehouse':r'(?i)发货|仓储|物流|快递|面单|出库|入库|warehouse|shipment|shipping',
  'hardware':r'(?i)嵌入式|单片机|stm32|embedded|硬件|电路板|电路设计|pcb|焊点|plc',
  'crm':r'(?i)客户回访|客户管理|客户关系|线索跟进|客户跟进|crm\b|customer relations',
+ 'parking':r'(?i)车牌|停车场|停车费|停车计费|泊车|parking|license plates?|number plates?',
+ 'agriculture':r'(?i)水稻|农田|农业|农作物|农场|虫害|植保|crop disease|agricultur|pest detection',
+ 'payment':r'(?i)微信支付|支付宝|在线支付|收款码|支付接口|payment gateway|wechat pay|stripe\b',
+ 'membership':r'(?i)会员积分|积分兑换|会员管理|会员卡|loyalty points|membership rewards',
+ 'food':r'(?i)外卖|点餐|订餐|餐厅|菜品|订座|food delivery|restaurant ordering',
+ 'speech':r'(?i)语音转写|语音识别|语音合成|音频转文字|配音|speech.to.text|speech recognition|voiceover',
  'industrial':r'(?i)工业相机|工业检测|自动分拣|产线|工厂质检|industrial|缺陷检测|尺寸测量|焊点',
  'mobile':r'(?i)安卓|android|ios\b|小程序|flutter|mobile app',
  'chat':r'(?i)问答|聊天|对话|chatbot|rag\b|知识库|大模型|llm\b'

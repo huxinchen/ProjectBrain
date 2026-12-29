@@ -17,16 +17,18 @@ from pathlib import Path
 from library import Library,Problem,Stop,safe_root
 from semantic import Embedder
 from examples import ROOT as EXAMPLES
-from chat import Assistant
+from chat import Assistant,ROOT as CHAT_DIR
+from local_tools import Filing,machine,ChangeWatch
+import vision_search
 
 HERE=Path(__file__).resolve().parent
 STATIC=HERE/'static'
-VERSION='2.0.0'
+VERSION='2.1.0'
 DATA=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'ProjectBrain-v2'
 MIMES={'index.html':'text/html','style.css':'text/css','app.js':'text/javascript','art.js':'text/javascript','logo.svg':'image/svg+xml'}
 
 MIMES['controls.js']='text/javascript'
-MIMES.update({'studio.js':'text/javascript','studio.css':'text/css'})
+MIMES.update({'studio.js':'text/javascript','studio.css':'text/css','organize.js':'text/javascript','organize.css':'text/css'})
 
 class Controller:
     def __init__(self,home):
@@ -38,21 +40,28 @@ class Controller:
         self.active=self.user if self.user.info['roots'] else self.demo
         self.stop=threading.Event()
         self.shutdown=threading.Event()
-        self.job_lock=threading.Lock()
+        self.job_lock=threading.RLock()
+        self.filing=Filing(self.home)
+        self.changes=ChangeWatch()
         self.job=dict(running=False,phase='idle',error='',seq=0)
         self.pick=None
         self.worker=None
         self.preferences=self.home/'preferences.json'
         try:self.prefs=json.loads(self.preferences.read_text(encoding='utf-8'))
         except (OSError,ValueError):self.prefs={}
+        self.chat.mode=self.prefs.get('runtime','eco')
+        if self.chat.mode=='custom' and not (CHAT_DIR/'custom.gguf').is_file():self.chat.mode='eco'
         if self.active.demo:self.ensure_demo()
+        elif self.prefs.get('automatic'):self.changes.arm(self.user.info['roots'],self.home,True)
     def ensure_demo(self):
         if self.demo.info['roots']!=[str(EXAMPLES)] or (not self.model.failed and not self.demo.info['embeddings']):
             self.start(self.demo,[])
     def start(self,lib,paths):
         with self.job_lock:
             if self.job['running']:raise Problem('busy')
+            self.filing.plan=None
             self.chat.stop(True)
+            if not lib.demo and self.prefs.get('automatic'):self.changes.arm(paths,self.home)
             self.stop.clear()
             seq=self.job['seq']+1
             status=dict(running=True,phase='walk',done=0,total=0,note='',seq=seq,error='',sample=lib.demo)
@@ -64,6 +73,7 @@ class Controller:
                 try:
                     lib.scan(paths,update,self.stop)
                     self.active=lib
+                    if not lib.demo:self.filing.prune(lib.info['roots'])
                 except Stop:error='cancelled'
                 except Problem as e:error=str(e)
                 except Exception:
@@ -72,6 +82,9 @@ class Controller:
                         traceback.print_exc()
                     error='failed'
                 finally:
+                    if self.chat.mode!='auto':vision_search.unload()
+                    if error and not lib.demo and self.prefs.get('automatic'):
+                        self.changes.arm(self.user.info['roots'],self.home)
                     self.job=dict(running=False,phase='idle',seq=seq,error=error)
             self.worker=threading.Thread(target=run,daemon=True)
             self.worker.start()
@@ -81,15 +94,51 @@ class Controller:
         if op=='status':return self.job
         if op=='state':
             return dict(info=lib.info,folders=self.user.info['roots'],job=self.job,model=not self.model.failed,
-                version=VERSION,canPick=bool(self.pick),home=str(self.home),prefs=self.prefs,chat=self.chat.available)
-        if op=='prefs':
-            updated=dict(en=bool(d.get('en')),layout='list' if d.get('layout')=='list' else 'grid',
-                starred=[x for x in d.get('starred',[]) if isinstance(x,str) and len(x)==16][:1000])
+                version=VERSION,canPick=bool(self.pick),home=str(self.home),prefs=self.prefs,chat=self.chat.available,
+                runtime=self.chat.mode,custom=(CHAT_DIR/'custom.gguf').is_file(),device=machine(self.home),
+                watched=len(self.changes.handles))
+        if op=='autocheck':
             with self.job_lock:
+                if (self.job['running'] or self.shutdown.is_set() or self.active.demo or self.active!=lib
+                    or not self.prefs.get('automatic') or self.chat.peek()['running']):return False
+                if self.changes.changed():return self.start(lib,lib.info['roots'])
+                return False
+        if op in ('plan','filemove','fileundo'):
+            with self.job_lock:
+                if self.job['running'] or self.shutdown.is_set():raise Problem('busy')
+                if self.active.demo or self.active!=lib:raise Problem('request')
+                if op=='plan':
+                    return self.filing.preview(lib,int(d.get('index',0)),d.get('scheme','smart'),bool(d.get('en')))
+                if self.chat.peek()['running']:raise Problem('busy')
+                token=d.get('token')
+                result=self.filing.apply(lib,token,d.get('ids')) if op=='filemove' else self.filing.undo(lib,token)
+                result['job']=self.start(lib,lib.info['roots'])
+                return result
+        if op in ('prefs','runtime','autoindex'):
+            with self.job_lock:
+                updated=self.prefs.copy()
+                if op=='autoindex':
+                    if self.job['running']:raise Problem('busy')
+                    updated['automatic']=d.get('enabled') is True
+                elif op=='runtime':
+                    mode=d.get('mode')
+                    if mode not in ('auto','eco','cpu','custom'):raise Problem('request')
+                    if mode=='custom' and not (CHAT_DIR/'custom.gguf').is_file():raise Problem('nomodel')
+                    if self.job['running'] or self.chat.peek()['running']:raise Problem('busy')
+                    updated['runtime']=mode
+                else:
+                    updated.update(en=bool(d.get('en')),layout='list' if d.get('layout')=='list' else 'grid',
+                        starred=[x for x in d.get('starred',[]) if isinstance(x,str) and len(x)==16][:1000])
                 tmp=self.preferences.with_suffix('.tmp')
                 tmp.write_text(json.dumps(updated),encoding='utf-8')
                 tmp.replace(self.preferences)
                 self.prefs=updated
+                if op=='autoindex':
+                    self.changes.arm(self.user.info['roots'] if updated['automatic'] else [],self.home,True)
+                    return len(self.changes.handles)
+                if op=='runtime':
+                    self.chat.stop(True)
+                    self.chat.mode=mode
             return True
         if op=='cancel':
             self.stop.set()
@@ -99,9 +148,12 @@ class Controller:
             return True
         if op in ('switch','scan','choose','remove','clear','add') and self.job['running']:raise Problem('busy')
         if op=='switch':
-            self.chat.stop(True)
-            self.active=self.demo if d.get('demo') else self.user
-            if self.active.demo:self.ensure_demo()
+            with self.job_lock:
+                if self.job['running']:raise Problem('busy')
+                self.filing.plan=None
+                self.chat.stop(True)
+                self.active=self.demo if d.get('demo') else self.user
+                if self.active.demo:self.ensure_demo()
             return True
         if op=='choose':
             if not self.pick:raise Problem('platform')
@@ -131,7 +183,7 @@ class Controller:
                 try:data=base64.b64decode(d['data'],validate=True)
                 except (ValueError,TypeError):raise Problem('badimage')
                 if len(data)>8*1024**2:raise Problem('badimage')
-            return lib.images(str(d.get('q',''))[:160],str(d.get('id','')),data,max(0,int(d.get('page',0))))
+            return lib.images(str(d.get('q',''))[:160],str(d.get('id','')),data,max(0,int(d.get('page',0))),d.get('expand') is True)
         if op=='preview':return lib.preview(str(d.get('id','')),bool(d.get('large')))
         if op=='compare':return lib.compare(str(d.get('a','')),str(d.get('b','')))
         if op in ('query','brief'):
@@ -265,6 +317,7 @@ def main():
         control.shutdown.set()
         control.chat.stop(True)
         if control.worker:control.worker.join(timeout=15)
+        control.changes.close()
         server.shutdown()
         server.server_close()
         lock.close()

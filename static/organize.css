@@ -1,0 +1,21 @@
+.modebox,.photoMode,.bar,.undo,.undo>div,.moveRow{display:flex;align-items:center;gap:13px}
+.modebox,.photoMode,.bar,.undo{flex-wrap:wrap;justify-content:space-between}
+.modebox{margin:16px 0}
+.autoindex{display:flex;align-items:center;gap:9px;margin:8px 0;cursor:pointer}
+.autoindex input{accent-color:var(--violet);width:16px;height:16px}
+.modebox select{max-width:100%;min-width:0;flex:1;padding:10px 12px;color:var(--ink);border:1px solid #dfe2ed;border-radius:9px;background:white}
+.modebox select:focus{outline:2px solid var(--violet)}
+#filingRoot{flex:2}
+#plan,.photoMode,.moveReview{margin:18px 0}
+.bar,.undo{padding:14px 18px;background:var(--side)}
+.undo{background:#f5f3ff;color:var(--violet)}
+.bar input,.moveRow input{width:16px;height:16px;vertical-align:middle;accent-color:var(--violet)}
+.bar label,label.moveRow{cursor:pointer}
+.moveRow{padding:14px 18px;border-top:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+.moveRow:hover,.moveRow:has(:checked){background:#f6f5ff}
+.moveRow b,.moveRow span{flex:1;min-width:0}
+.moveRow span,.moveRow .ic,.photoMode{color:var(--sub)}
+.moveReview{max-height:44vh;overflow:auto}
+.photoMode{font-size:13px}
+@media(max-height:840px){.sidebar section{padding-top:12px}.sidebar .nav{min-height:35px;margin:1px 0}.sidebar .brand{min-height:56px;height:64px}.sidebar .engine{padding:7px 9px}}
+@media(max-width:675px){.modebox select{flex-basis:100%}.moveRow{padding:10px;gap:7px}.scope strong{font-size:12px}.scope select{flex-basis:110px}.undo>div{flex-wrap:wrap}.heading .actions{gap:7px}}

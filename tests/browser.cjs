@@ -45,6 +45,8 @@ async function check(b,round){
    await p.setViewportSize({width:1336,height:860});
    await click(act('nav','images'));await wait('.photo img[src]');
    assert.equal(await p.locator('.photo').count(),5);await snap('gallery');
+   await p.fill('#photoQ','自行车');await p.press('#photoQ','Enter');await wait('#photos .empty');
+   await click(act('new-expand'));await wait('.photo img[src]');
    await click(act('v2-preset','红色的鞋子'));await wait('.photo img[src]');assert.match(await get('.photo b'),/1704/);
    await click(act('v2-similar'));await wait('.photo img[src]');assert.doesNotMatch(await get('.photo b'),/1704/);
    await p.setInputFiles('#photoFile','sample_media/shoe-blue.png');await wait('.samples span:has-text("shoe-blue")');await wait('.photo img[src]');
@@ -61,11 +63,14 @@ async function check(b,round){
    await p.waitForSelector('[data-act="v2-send"]',{timeout:90000});
    assert.equal(await p.locator('.response').count(),2);
    await click(act('v2-forget'));await wait('.chatintro');
+   await p.fill('#ask','图核还缺哪些交付材料？');await p.press('#ask','Enter');
+   await wait('.response .citations');assert.match(await get('.response'),/演示视频、截图、许可文件/);await snap('audit');
    await click(act('nav','delivery'));await wait('.checkrows');await snap('delivery');
    assert.equal(await p.locator('.checkrows').first().locator(':scope > div').count(),7);
    await click(act('nav','projects'));await wait('.cards .project');await snap('home');
    assert.equal(await p.locator('article').count(),6);
    await click('.pin');await click(act('tab','pinned'));assert.equal(await p.locator('article').count(),1);
+   await click(act('new-portfolio'));assert.ok((await p.inputValue('#draft')).length>15);await click(act('close'));
    await click(act('list'));await click(act('grid'));
    await click('.project h3 button');
    await wait('#evidence .file');await snap('detail');
@@ -90,15 +95,24 @@ async function check(b,round){
    await click('.rec');await wait('.outline');assert.match(await get('.outline'),/sayHello/);
    await wait('.gitstatus');assert.match(await get('.gitstatus'),/Worktree changes 1/);await snap('code');await click(act('close'));
    await click(act('nav','assistant'));await wait('.chatintro');assert.equal(await p.locator('.response').count(),0);
+   await click(act('nav','filing'));await wait('.pickFile');
+   await p.locator('.pickFile').first().check();await snap('filing');
+   await click(act('new-review'));await wait('.moveReview');assert.ok(fs.existsSync(path.join(work,'loose.txt')));
+   await click(act('new-execute'));await wait('[data-act="new-undo"]');
+   assert.ok(!fs.existsSync(path.join(work,'loose.txt')));
+   await click(act('new-undo'));await click(act('new-execute'));await wait('.pickFile');
+   assert.equal(fs.readFileSync(path.join(work,'loose.txt'),'utf8'),'invoice no. 1024');
    await click(act('nav','files'));await wait('.file');await snap('files');
    assert.match(await get('#content'),/notes.md/);
    await p.fill('#q','销售回款');await p.press('#q','Enter');await wait('.file');assert.match(await get('.file'),/notes.md/);
    await p.fill('#q','CASE-99881');await p.press('#q','Enter');await wait('.file');await click('.file');await wait('.preview mark');
    assert.equal(await get('.preview mark'),'CASE-99881');await click(act('close'));
    await click(act('nav','settings'));assert.match(await get('.rootrow'),/我的项目/);await snap('settings');
+   await p.locator('#autoindex').check();await wait('p:has-text("Watching 1 / 1")');
+   await p.selectOption('#runtime','cpu');await click(act('new-mode'));await p.waitForSelector('#status:has-text("Runtime changed")');
   }else{
    assert.match(await get('.rec b'),/nebula/);assert.equal(await p.getAttribute('html','lang'),'en');
-   await click(act('nav','settings'));await click(act('clear'));await click(act('confirm'));
+   await click(act('nav','settings'));assert.equal(await p.inputValue('#runtime'),'cpu');assert.equal(await p.isChecked('#autoindex'),true);await click(act('clear'));await click(act('confirm'));
    await wait('.empty');await click(act('library'));await click(act('switch','demo'));await wait('.rec');
   }
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
@@ -114,6 +128,7 @@ async function check(b,round){
 }
 (async()=>{
  fs.mkdirSync(path.join(work,'nebula'),{recursive:true});
+ fs.writeFileSync(path.join(work,'loose.txt'),'invoice no. 1024');
  fs.writeFileSync(path.join(work,'nebula','package.json'),JSON.stringify({name:'nebula',version:'3.2.1',description:'Sales tracking'}));
  fs.writeFileSync(path.join(work,'nebula','notes.md'),'销售回款 test');
  fs.writeFileSync(path.join(work,'nebula','index.ts'),'export function sayHello(name: string){ return "hello " + name; }');

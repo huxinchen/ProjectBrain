@@ -44,10 +44,11 @@ function settingsPage(){
  <p>${t('最近一次耗时','Last scan')} ${info.elapsed}s　·　${t('复用','Reused')} ${num(info.reused)}　·　${t('跳过','Excluded')} ${num(info.skipped)}　·　${t('读取受限','Read limits')} ${num(info.warnings)}</p>
  ${info.capped?'<p>'+t('已达到扫描上限，请选择更小的目录。','Index limit reached. Choose a smaller folder.')+'</p>':''}
  <div class="actions">${btn('library','layers',t('切换库','Change library'))}${btn('scan','refresh',t('重新扫描','Rescan'),'primary')}</div></div>
+ ${devicePanel()}
  <div class="sub">${t('本地与隐私','Local data & privacy')}</div>
- <div class="panel inset policy"><p>${t('仅读取文件，不移动、不删除原件。索引包含路径、文本片段和向量，未加密，保存在','Read-only scanning. Paths, text excerpts and embeddings are stored unencrypted at')} <code>${esc(state.home)}</code></p>
+ <div class="panel inset policy"><p>${t('扫描只读。仅在确认整理或撤销时移动选中的文件。路径、文本片段、向量与整理记录未加密，保存在','Scanning is read-only. Confirmed filing and undo move files. Paths, text, embeddings and history are unencrypted at')} <code>${esc(state.home)}</code></p>
  <p>${t('单库最多 5 万个文件、1,500 个项目、16,000 份文本。每份最多 30 万字，全库正文上限约 1.1 亿字。PDF 最多 80 页，Office 与 PDF 限 24 MB。最多分析 600 张图片。','Limits per library · 50,000 files, 1,500 projects and 16,000 documents. Up to 300,000 characters per file and 110 million total. PDFs up to 80 pages. Office and PDF up to 24 MB. Up to 600 images.')}</p>
- <p>${t('文字问答在本机按需启动，闲置 5 分钟释放模型。切换库或重新扫描会清空当前对话。上传的参考图仅用于本次本地检索。','On-device chat loads on demand and unloads after five idle minutes. Switching libraries or scanning clears the conversation. Reference images are used only for local search.')}</p>
+ <p>${t('文字问答在本机按需启动，省内存和 CPU 模式闲置 45 秒释放模型，常驻模式保留 5 分钟。切换库或重新扫描会清空当前对话。上传的参考图仅用于本次本地检索。','On-device chat loads on demand and unloads after 45 idle seconds or five minutes in performance mode. Switching libraries or scanning clears the conversation. Reference images are used only for local search.')}</p>
  <p>${t('语义检索覆盖前 500 个项目和优先选出的 2,400 个文件开头。其余内容可按关键词检索。排除常见密钥文件、依赖目录与链接，仍请避开敏感目录。文件变化后需手动更新。','Semantic indexing covers up to 500 projects and 2,400 prioritized file openings. Keyword search remains available. Common secret files, dependencies and links are skipped. Avoid sensitive folders. Rescan manually after changes.')}</p>
  <div class="actions">${state.folders.length?btn('clear','',t('清空个人索引','Clear my index'),'danger'):''}${btn('quit','exit',t('退出程序','Quit'))}</div></div>
  <footer>ProjectBrain · v${esc(state.version)} · ${t('本地运行','Running locally')}</footer>`
@@ -144,6 +145,7 @@ function confirmAction(op,name,msg,d={}){
 async function copyText(str){await navigator.clipboard.writeText(str);toast(t('已复制','Copied'))}
 async function act(x,el){
  const id=el.dataset.id;
+ if(x.startsWith('new-'))return newAct(x,el);
  if(x.startsWith('v2-'))return studioAct(x,el);
  if(x==='close'){close();return}
  if(x==='nav'||x==='settings'){go(x==='nav'?id:'settings');return}
@@ -158,7 +160,7 @@ async function act(x,el){
  if(x==='cancel'){await api('cancel');return}
  if(x==='remove'||x==='clear'){
   const path=state.folders[Number(id)];
-  confirmAction(x,x==='clear'?t('清空个人索引','Clear my index'):t('移除目录','Remove folder'),(path?path+'\n':'')+t('仅移除本机索引记录，原文件保持不变。','Only the local index changes. Source files remain intact.'),path?{path}:{});return
+  confirmAction(x,x==='clear'?t('清空个人索引','Clear my index'):t('移除目录','Remove folder'),(path?path+'\n':'')+t('将移除对应索引和整理撤销记录，不会移动文件。如需撤销整理，请先到文件整理页面操作。','This also clears the corresponding undo history. Undo any filing first. No files are moved.'),path?{path}:{});return
  }
  if(x==='quit'){confirmAction('quit',t('退出程序','Quit'),t('结束本地服务，未完成的扫描将取消。','End the local service and cancel any pending scan.'));return}
  if(x==='confirm'){

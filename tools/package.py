@@ -6,10 +6,10 @@ import hashlib,shutil,sys,os
 
 ROOT=Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
-out=ROOT/'release'/'win'
+out=ROOT/'release'/'win-2.1'
 app=out/'ProjectBrain'
 assert (app/'ProjectBrain.exe').is_file()
-shutil.copytree(ROOT/'local-ai',app/'local-ai',dirs_exist_ok=True)
+shutil.copytree(ROOT/'local-ai',app/'local-ai',dirs_exist_ok=True,ignore=shutil.ignore_patterns('custom.gguf'))
 licenses=app/'licenses'
 licenses.mkdir(exist_ok=True)
 for p in Path('notices').glob('*.txt'):shutil.copy2(p,licenses/p.name)
@@ -24,7 +24,7 @@ for n in ('pypdf','onnxruntime','numpy','pyyaml','defusedxml','pyreadline3','pac
 docs=['README.md','使用说明.txt','LICENSE']
 for f in docs:shutil.copy2(f,app/f)
 code=['app.py','semantic.py','library.py','extract.py','projects.py','examples.py','requirements.txt','.gitignore',
-      'chat.py','insights.py','vision_search.py','tests/test_v2.py',
+      'chat.py','insights.py','vision_search.py','local_tools.py','tests/test_v2.py','tests/test_21.py',
       'tests/browser.cjs','tests/test_app.py','tools/build.ps1','tools/prepare.py','tools/package.py','tools/icon.cjs']
 src=[Path(f) for f in docs+code]
 src+=list(Path('static').glob('*'))+list(Path('notices').glob('*.txt'))+list(Path('sample_media').glob('*.png'))
@@ -36,7 +36,7 @@ def archive(flavor,paths,base):
         for p in sorted(paths):
             if not p.is_file():continue
             rel=p.resolve().relative_to(base)
-            if p.name.endswith(('.db','.sqlite','.log')) or p.name=='preferences.json':raise ValueError(p)
+            if p.name.endswith(('.db','.sqlite','.log')) or p.name in ('preferences.json','filing-history.json','custom.gguf'):raise ValueError(p)
             z.write(p,'ProjectBrain/'+rel.as_posix(),compress_type=ZIP_STORED if p.suffix=='.gguf' else ZIP_DEFLATED)
     with ZipFile(target) as z:
         assert z.testzip() is None

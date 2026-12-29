@@ -86,6 +86,11 @@ def image_query(q):
         v=session(MODELS[1]).run(None,{'input_ids':np.asarray([ids],np.int64)})[0][0]
         return norm(v)
 
+def unload():
+    with LOCK:
+        tokenizer.cache_clear()
+        session.cache_clear()
+
 def ocr(im):
     # PP-OCRv4 DB + CTC. The recognition dictionary is bundled in the model.
     with LOCK:

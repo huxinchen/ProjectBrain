@@ -42,6 +42,10 @@ class Embedder:
         tok.enable_padding(pad_id=1,pad_token='<pad>')
         self.tok=tok
         self.session=ort.InferenceSession(str(self.folder/'model_quantized.onnx'),opts,providers=['CPUExecutionProvider'])
+    def unload(self):
+        with self.lock:
+            self.session=None
+            self.tok=None
     def encode(self,texts,query=False):
         if self.failed:return [None]*len(texts)
         try:
@@ -108,6 +112,19 @@ def parse_question(q):
     ident=re.fullmatch(r'["“](.+?)["”]|(?:查找|找|搜索|编号|单号)?\s*([a-zA-Z\d_./-]*\d[a-zA-Z\d_./-]*)',q)
     return ((ident[1] or ident[2]) if ident else q),window,bool(ident)
 
+def requested_text(q):
+    # A negative clause describes exclusions, not skills to be scored.
+    chunks=re.split(r'[。！；;，,\n]|(?:但是|而是|但要|改为|只需|只做|\bbut\b)',q,flags=re.I)
+    keep=[]
+    for chunk in chunks:
+        head=re.split(r'(?:不需要|无需|不要|不用|不要求|不涉及|不包括|不包含|不做|排除|不考虑|\bwithout\b|\bexcluding\b|\bno need\b|\bnot\b|\bdo not need\b)',chunk,maxsplit=1,flags=re.I)[0]
+        if head.strip():keep.append(head.strip())
+    return ' '.join(keep)
+
+DOMAINS={'hardware','industrial','crm','parking','agriculture','payment','membership','food','speech'}
+CORE={'sport','product','annotation','files','trade','warehouse','chat','pose','mobile'}
+WEAK={'report','sheet','vision','data','audit','local','site','pdf','video'}
+
 def rank_projects(projects,sim,q,brief=False,strict=False):
     tokens=keywords(q)
     focus=topics(q)
@@ -130,14 +147,22 @@ def rank_projects(projects,sim,q,brief=False,strict=False):
         if not (shared or words or q.casefold() in doc or cosine>=cutoff):continue
         if brief and denied:continue
         if brief and focus and not shared and not exact:continue
-        if brief and any(k in focus and k not in shared for k in ('hardware','industrial','crm')):continue
+        if brief:
+            if DOMAINS.intersection(focus)-set(shared):continue
+            core=CORE.intersection(focus)
+            if core and not core.intersection(shared) and not exact:continue
+            if set(shared)<=WEAK and not exact:
+                # Common file formats and output verbs alone do not establish business fit.
+                strong=[w for w in words if len(w)>1 and not set(topics(w)).intersection(WEAK)]
+                if not strong and (len(tokens)>3 or not shared):continue
+            if not exact and len(focus)>=3 and len(shared)*2<len(focus):continue
         if brief and not focus and not words and not exact and cosine<.885:continue
         if brief and not focus and len(tokens)>2 and len(words)<2 and cosine<.88:continue
         if brief and len(focus)>1 and set(shared)<=set(('audit','report','site','local')) and not exact and cosine<cutoff:continue
         out.append((score,dict(id=p['id'],hit=shared,words=words[:6],missing=[k for k in focus if k not in shared],semantic=cosine>=cutoff,
           proof=[p['proof'][k] for k in shared if k in p.get('proof',{})][:3])))
     out.sort(key=lambda pair:pair[0],reverse=True)
-    if brief and out:out=[x for x in out if x[0]>=out[0][0]*.33][:4]
+    if brief and out:out=[x for x in out if x[0]>=out[0][0]*.57][:4]
     return [entry for _,entry in out]
 
 def file_rank(row,q,tokens,cosine,strict=False):

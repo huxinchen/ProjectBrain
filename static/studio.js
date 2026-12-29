@@ -117,10 +117,10 @@ async function imagesPage(id,here){
  <div class="samples">${ref?`<span>${t('相似图片 · ','Similar to · ')}${esc(ref)}</span>`:info.demo?['红色的鞋子','blue sneaker','iPhone 15'].map((s,i)=>btn('v2-preset','',en&&i===0?'red sneakers':s,'',en&&i===0?'red sneakers':s)).join(''):''}${ref||searchPhoto.q?btn('v2-reset','close',t('清除','Clear')):''}</div><div id="photos">${waitText()}</div>`;
  const root=$('#photos');
  try{
-  const data=await api('images',{q:searchPhoto.q,id:searchPhoto.id,data:searchPhoto.data,page:offset});
+  const data=await api('images',{q:searchPhoto.q,id:searchPhoto.id,data:searchPhoto.data,page:offset,expand:!!searchPhoto.expand});
   if(id!==epoch)return;
-  root.innerHTML=(data.length?`<div class="photos">${data.map(f=>`<div class="photo"><button data-act="file" data-id="${f.id}"><img alt="${esc(f.name)}" data-thumb="${f.id}"><b>${esc(f.name)}</b></button><small>${esc(f.text||bytes(f.size))}</small>
-  <div class="photobar">${f.similar?btn('v2-similar','images',t('找相似','Find similar'),'plain',f.id):''}${ico('reveal','folder',t('定位文件','Show file'),'',f.id)}</div></div>`).join('')}</div>`:empty('images',t('没有找到可用图片','No matching images'),t('试试其他描述，或扫描含图片的目录。','Try different words or scan a folder with pictures.')))+pager(data.length===24);
+  root.innerHTML=(ref||searchPhoto.q?'<div class="photoMode">'+(searchPhoto.expand?t('已放宽筛选，可能包含弱相关结果','Broader results may include weak matches'):t('优先显示直接命中和高相关图片','Showing direct and close matches'))+btn('new-expand','search',searchPhoto.expand?t('收紧筛选','Strict results'):t('放宽筛选','Broaden search'))+'</div>':'')+(data.length?`<div class="photos">${data.map(f=>`<div class="photo"><button data-act="file" data-id="${f.id}"><img alt="${esc(f.name)}" data-thumb="${f.id}"><b>${esc(f.name)}</b></button><small>${esc(f.text||bytes(f.size))}</small>
+  <div class="photobar">${f.similar?btn('v2-similar','images',t('找相似','Find similar'),'plain',f.id):''}${ico('reveal','folder',t('定位文件','Show file'),'',f.id)}</div></div>`).join('')}</div>`:empty('images',t('未找到可靠的图片匹配','No confident image matches'),t('试试其他描述，或扫描含图片的目录。','Try different words or scan a folder with pictures.')))+pager(data.length===24);
   fillThumbs(root)
  }catch(e){if(id===epoch)root.innerHTML=empty('info',messages()[e.message]||messages().failed)}
 }
@@ -131,7 +131,7 @@ function chatPage(){
  const items=info.projects.map(p=>`<option value="${p.id}" ${scope===p.id?'selected':''}>${esc(title(p))}</option>`).join('');
  return heading(names().assistant,'',btn('v2-forget','refresh',t('清空对话','Clear chat')))+
  (!state.chat?empty('assistant',messages().nomodel):`<div class="talk panel">
- <div class="scope">${icon('assistant',21)} <strong>Qwen3-VL · 2B</strong><select id="scope" aria-label="${t('选择项目','Choose project')}" ${chatBusy?'disabled':''}><option value="">${t('整个项目库','Whole library')}</option>${items}</select></div>
+ <div class="scope">${icon('assistant',21)} <strong>${state.runtime==='custom'?t('自选 GGUF','Custom GGUF'):'Qwen3-VL · 2B'} · ${modeName(state.runtime)}</strong><select id="scope" aria-label="${t('选择项目','Choose project')}" ${chatBusy?'disabled':''}><option value="">${t('整个项目库','Whole library')}</option>${items}</select></div>
  <div id="stream"></div>
  <div class="composer"><textarea id="ask" rows="2" maxlength="500" aria-label="${names().assistant}" placeholder="${t('输入问题，按 Enter 发送，Shift + Enter 换行','Ask a question. Enter to send, Shift + Enter for a new line.')}">${esc(chatDraft)}</textarea><div id="sendbtn"></div></div></div>
  <p class="chatnote">${t('模型按需加载。只参考本地索引片段，回答可能出错，请打开来源核实。切换范围会清空对话。','Loaded on demand. Verify answers against the linked excerpts. Changing scope clears the conversation.')}</p>`)
@@ -146,7 +146,7 @@ function paintChat(){
  const bottom=area.scrollTop+area.clientHeight>=area.scrollHeight-50;
  const status={research:t('查找本地资料…','Searching local files…'),loading:t('加载本地模型…','Loading the local model…'),writing:t('正在生成…','Writing…'),stopped:t('已停止','Stopped')};
  area.innerHTML=chatLog.length?chatLog.map(m=>`<div class="question">${txt(m.q)}</div><div class="response">
- <b>${icon('match',18)} ProjectBrain</b><div>${txt(m.text||'')}</div>
+ <b>${icon('match',18)} ${m.verified?t('交付检查 · 直接读取索引','Checklist · From index'):'ProjectBrain'}</b><div>${txt(m.text||'')}</div>
  ${m.error?`<p class="warning">${messages()[m.error]||messages().failed}</p>`:m.running||m.phase==='stopped'?`<small>${status[m.phase]||''}</small>`:''}
  ${m.truncated?`<small>${t('达到本轮输出上限，可以继续追问。','Output limit reached. Ask a follow-up.')}</small>`:''}
  ${m.sources?.length?`<details class="citations"><summary>${t('参考资料','Indexed context')} · ${m.sources.length}</summary>${m.sources.map((s,i)=>btn(s.project?'project':'file',s.project?'projects':'doc','['+(i+1)+'] '+s.name,'plain',s.id)).join('')}</details>`:''}</div>`).join(''):`<div class="chatintro"><img src="/logo.svg" width="52" alt=""><h2>${t('想了解哪些项目或文件？','What would you like to explore?')}</h2>${prompts().map((v,i)=>btn('v2-prompt','',v,'',i)).join('')}</div>`;
