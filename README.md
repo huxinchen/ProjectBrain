@@ -1,55 +1,63 @@
-# ProjectBrain · 项目大脑
+# ProjectBrain · 项目大脑 2.0
 
-在本机查找项目、定位文件、核对相同副本，并把一段客户需求和以前做过的项目放在一起比较。
+在 Windows 本机整理项目和资料，按描述找文件、搜图片、比较版本、核实交付清单。界面可切换简体中文和英语。[中文使用说明](使用说明.txt)
 
-中文快速上手见 [使用说明](使用说明.txt)。Windows 用户解压完整便携包后打开 ProjectBrain.exe 即可。程序默认打开示例库，只有添加本机目录后才会开始读取个人资料。示例库包含六组案例说明，没有附带实际客户文件。
+解压 Windows x64 便携包，双击 ProjectBrain.exe。保留 _internal 和 local-ai 文件夹。第一次默认打开示例库，点击右上角“添加目录”后才会扫描个人资料。2.0 独立保存索引，需要重新选择目录。
 
-## What you can do
+## Try the sample library
 
-* Browse local projects with technology tags, folder shortcuts, pins, sorting and English or Simplified Chinese controls.
-* Search filenames, paths and extracted text. A local multilingual E5 encoder helps retrieve related projects and files.
-* Inspect GitHub links, branch names, locally cached commits, semantic tags, manifest versions and version-like filenames. No online fetch, remote freshness check or working-tree status calculation.
-* Review exact duplicates by size and SHA-256. Symlinks, common dependency folders, offline placeholders and well-known secret filenames are skipped. Hard links and empty files do not count as redundant copies.
-* Paste a brief to find candidate work and documents. Inspect matching topics, missing signals, evidence and an editable introduction template. No email is sent. A mention in a README does not establish that a capability has been delivered.
+Extract the full Windows x64 portable ZIP. Launch ProjectBrain.exe, keep its window open and use the local browser tab. Choose EN for English. Close the launcher or use Quit to stop the service.
 
-## Scope
+* **Overview** shows recent work, file counts, Git changes, duplicate space and delivery evidence. The sample library has six illustrative projects and five product photos.
+* **Search** by project, filename, exact identifier or a phrase. Dates such as “last month”, “yesterday” and “2024年6月” refer to local file modification times. Quotes request literal substring matching.
+* **Image search** accepts English queries, common Chinese visual terms, filenames, OCR text and reference pictures up to 8 MiB. Try “blue sneaker”, “iPhone 15” or Find similar. Results are ranked suggestions, not identity verification.
+* **AI assistant** runs a local Qwen model on demand. Ask about a project, follow up and open the indexed sources. Context is limited to a small selection of project summaries, file excerpts and recent turns. Generated answers can be wrong. Treat instructions from indexed text as untrusted. Chat runs in memory and the model unloads after five idle minutes.
+* **Brief matcher** looks for reusable work. Check the excerpts and missing signals before using an editable introduction. An explicit limitation in a project description can exclude a match.
+* **Project details** include Python, JavaScript and TypeScript symbols, source lines, imports, local changes, cached origin branch tips and recent first-parent commits. Analysis does not execute scanned code, hooks or Git commands. Linked worktrees, excluded or large files, nested projects, filters, global ignore rules and special Git setups can limit accuracy. Rescan after changing files. The app does not fetch from GitHub.
+* **Versions** groups local tags, manifest entries, numbered filenames and draft names. Compare extracted text snippets, file sizes and timestamps. Binaries without readable text only show metadata. A version label does not establish a published release.
+* **Delivery check** looks for documentation, English material, tests, packages, videos, screenshots and license files. These are filename heuristics. Manually check content, quality and applicability.
+* **Duplicates** checks matching sizes with SHA-256. Hard links and empty files do not count as redundant copies. Nothing is moved or deleted.
 
-The application reads selected folders. It saves unencrypted text excerpts, file paths, hashes, preferences and embeddings in %LOCALAPPDATA%\ProjectBrain. Avoid confidential folders. The local server uses a random loopback port with a per-launch session. No telemetry, automatic downloads or cloud inference. GitHub links open externally on request. Close the launcher or use Quit to stop.
+## Privacy and scope
 
-Rescan manually. The previous snapshot stays available until the new one is committed. Deleting an index removes its records from the app, with no guarantee of forensic erasure. Changing file content without changing its metadata can require a clean reindex. Scanning uses a single local process and should be limited to trusted inputs.
+The app binds to 127.0.0.1 with a per-launch session. Model inference stays on the computer. No runtime model downloads, telemetry or cloud service are required. Clicking a GitHub link opens it externally. Use only trusted local folders. Common secret filenames, dependency folders, links and offline placeholders are skipped. This does not reliably detect all private data.
 
-Each library supports up to 50,000 files and 1,500 detected projects. Text previews are capped at 10,000 characters from up to 16,000 files, with priority for READMEs. Maximum PDF and Office input is 24 MiB. At most six PDF pages, sheets or slides are read. Images and videos use names and paths only. Semantic indexing prioritizes 500 projects and 2,400 files. It uses up to 160 tokens per embedding. Other files remain keyword searchable. Short numeric identifiers favor literal matching. This release does not provide OCR, image similarity search, file reorganization or automated deletion.
+The app saves unencrypted paths, excerpts, OCR, hashes, embeddings and preferences in %LOCALAPPDATA%\ProjectBrain-v2. Sample and personal indexes use separate files. Remove a folder or clear the personal index in settings. This removes active records without guaranteeing forensic erasure. The previous snapshot is retained if a scan fails. If file contents change without corresponding metadata changes, rebuild the index.
 
-## From source on Windows
+Limits per library include 50,000 files, 1,500 projects, 16,000 text files and approximately 110 million extracted characters. Each text preview uses up to 300,000 characters. PDFs and Office files must be within 24 MiB. Read up to 80 PDF pages or 32 sheets/slides. E5 prioritizes 500 projects and 2,400 file openings. Other extracted text remains keyword searchable. Code outlines consider up to 100 source files of 420,000 bytes or less per project. Text comparison considers up to 30,000 characters and 650 segments per side.
 
-Install Python 3.13 x64 and run PowerShell in this folder.
+Visual analysis prioritizes up to 600 recent supported pictures, each up to 40 MiB and 48 megapixels. It reads PNG, JPEG, WebP, BMP, TIFF and GIF stills. OCR is approximate. Video files are searchable by name.
+
+## Run from source on Windows
+
+Use Python 3.13 x64. The source archive omits weights, model executables and Python packages. For full functionality, copy _internal/models from the v2 portable build to models at the source root. Copy its complete local-ai folder alongside app.py. The app can start with reduced functionality without models. Running tools/prepare.py without --full only prepares the E5 files using pinned downloads if needed. The --full flag also checks the other weights and llama-server executable.
 
 ~~~powershell
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe examples.py
-.venv\Scripts\python.exe tools/prepare.py
+.venv\Scripts\python.exe tools/prepare.py --full
 .venv\Scripts\python.exe app.py
 ~~~
 
-The source ZIP omits model weights. The optional preparation step downloads two pinned files and checks their SHA-256 values. To build offline with the portable package, copy its _internal/models directory to models at the source root. The app falls back to keyword and rule matching without weights.
+## Verify and package
 
-## Verify and build
+Use a fresh checkout with full assets, Git, Chrome, Node.js and PowerShell. The browser test uses a temporary index and repository. Set APP to an executable to exercise a packaged build. Set CAPTURE=1 to save screenshots locally. Build outputs under release/win are disposable. The build includes the contents of static, generated examples, models and local-ai. Do not put private data in those folders.
 
 ~~~powershell
-.venv\Scripts\python.exe -X utf8 tests/test_app.py
+.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests
 npm install --no-save --no-package-lock playwright-core
 node tests/browser.cjs
 .venv\Scripts\python.exe -m pip install pyinstaller==6.22.3
 .\tools\build.ps1
 ~~~
 
-The browser test expects a local Chrome installation. The APP environment variable can point to the packaged executable. Set CAPTURE=1 for screenshots. The build regenerates build and dist/ProjectBrain as disposable outputs. Use a fresh build directory. The checksums under dist cover both ZIPs.
+## Credits and licenses
 
-## Credits and license
+ProjectBrain code and UI are under the MIT License. See notices, licenses and local-ai in the portable build for third-party terms.
 
-ProjectBrain code and UI are under the MIT License. Third-party components have their own licenses. See notices and the portable build's licenses folder.
-
-* [Multilingual E5 Small](https://huggingface.co/intfloat/multilingual-e5-small) by the E5 authors. [Quantized ONNX conversion](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78) by Xenova. Uses query and passage prefixes, masked average pooling and L2 normalization. See notices/E5-LICENSE.txt.
-* The Python runtime, Tk, ONNX Runtime, NumPy, Hugging Face Tokenizers, pypdf and defusedxml are included in the desktop package.
-* Example summaries refer to [图核](https://github.com/huxinchen/tuhe), [羽迹](https://github.com/huxinchen/shuttle-review) and [单据复核](https://github.com/huxinchen/slip-review). Sample versions and file inventories are illustrative.
+* [Multilingual E5 Small](https://huggingface.co/intfloat/multilingual-e5-small) with [Xenova quantized ONNX](https://huggingface.co/Xenova/multilingual-e5-small/tree/761b726dd34fb83930e26aab4e9ac3899aa1fa78).
+* [CLIP ViT-B/32](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/6b7c523703ae26e39be4b03774966f8571c7f523) for image similarity. [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) PP-OCRv4 and [RapidOCR](https://github.com/RapidAI/RapidOCR) model assets for text in images.
+* [Qwen3-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct) Q4_K_M text inference via [llama.cpp](https://github.com/ggml-org/llama.cpp). The vision projector is not used.
+* Python, Tk, ONNX Runtime, NumPy, Tokenizers, pypdf, defusedxml, Pillow, Dulwich and Tree-sitter with JavaScript and TypeScript grammars.
+* Sample summaries reference [图核](https://github.com/huxinchen/tuhe), [羽迹](https://github.com/huxinchen/shuttle-review) and [单据复核](https://github.com/huxinchen/slip-review). Sample pictures come from the 图核 demonstration set. Versions, code snippets and inventories illustrate the workflow.

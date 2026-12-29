@@ -1,6 +1,6 @@
 """Generate sample case notes. They are not copies of the projects."""
 from pathlib import Path
-import json,os
+import json,os,shutil
 ROOT=Path(__file__).resolve().parent/'examples'
 SAMPLES={
  'tuhe':dict(title='图核',en='Tuhe',art='box',desc='对照 Excel 商品表和供应商来图，筛出错色、错型号、缺图和重图。',summary='Check supplier photos against an Excel catalog for incorrect colors, models and missing images.',tech=['Python','ONNX','OCR'],url='https://github.com/huxinchen/tuhe',versions=['2.1.0-dev','2.0.1','2.0.0'],notes=['发货留证开发样例。按订单查看仓库面单、实物照片，检查重复和补拍。尚未发布。','本地商品图片核对。对比标准图和商品主色，人工确认后导出 Excel 报告。','离线质检实例。红色运动鞋配错了蓝色商品图，显示颜色冲突。']),
@@ -28,4 +28,22 @@ def generate(root=ROOT):
         for v,txt in zip(d['versions'],d['notes']):
             put(k+'-v'+v+'.md',txt)
         put('说明.txt', ('此文件用于演示，比对时请保留原始凭据。' if i%2==0 else 'This example is for review only. Keep a copy of the originals.'))
+        if i<4:put('README.en.md','# '+d['en']+'\n\n'+d['summary']+'\n\nIllustrative project notes.')
+        if i==0:
+            put('catalog.py','"""Illustrative example only."""\n\ndef missing_models(expected, received):\n    return sorted(set(expected) - set(received))\n')
+            put('test_catalog.py',"from catalog import missing_models\n\ndef test_one_missing():\n    assert missing_models(['S1','S2'],['S2']) == ['S1']\n")
+        if i==1:
+            put('replay.ts','// Demo only\nexport function frameTime(frame: number, fps: number) {\n  return frame / fps;\n}\n')
+            put('replay.test.ts',"import { frameTime } from './replay';\nconsole.assert(frameTime(60, 30) === 2);\n")
+        if i==2:
+            put('receipt.js',"// Simple example\nexport function preserveId(value) { return String(value).trim(); }\n")
+        if i in (0,2):
+            import zipfile
+            archive=folder/(k+'-sample.zip')
+            with zipfile.ZipFile(archive,'w') as z:z.write(folder/'README.md','README.md')
+            os.utime(archive,(1798502400-i*86400,)*2)
+    for i,f in enumerate(sorted((ROOT.parent/'sample_media').glob('*.png'))):
+        dest=root/'tuhe'/f'IMG_17{i:02d}.png'
+        shutil.copyfile(f,dest)
+        os.utime(dest,(1798502400,1798502400))
 if __name__=='__main__':generate()

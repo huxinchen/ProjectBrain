@@ -17,3 +17,6 @@ node_modules/
 *.db-shm
 preferences.json
 instance.lock
+/local-ai/
+/models/
+/release/

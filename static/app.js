@@ -15,10 +15,10 @@ function title(p){return en&&p.enTitle?p.enTitle:p.title}
 function desc(p){return (en&&p.enDesc?p.enDesc:p.desc)||t('未找到项目简介，打开查看文件与技术栈。','Open the project to explore files and technologies.')}
 const project=id=>info.projects.find(p=>p.id===id);
 const projectFiles=p=>t(num(p.count)+' 个文件',num(p.count)+' files');
-const names=()=>({projects:t('项目库','Projects'),files:t('全部文件','All files'),match:t('需求匹配','Brief matcher'),dups:t('重复文件','Duplicates'),versions:t('版本记录','Versions'),settings:t('索引设置','Index settings'),search:t('搜索结果','Search results')});
+const names=()=>({home:t('工作台','Overview'),assistant:t('本地问答','AI assistant'),images:t('图片搜索','Image search'),delivery:t('交付检查','Delivery check'),projects:t('项目库','Projects'),files:t('全部文件','All files'),match:t('需求匹配','Brief matcher'),dups:t('重复文件','Duplicates'),versions:t('版本记录','Versions'),settings:t('索引设置','Index settings'),search:t('搜索结果','Search results')});
 const kinds=()=>({doc:t('文档','Documents'),code:t('代码','Code'),image:t('图片','Images'),media:t('音视频','Media'),package:t('安装包与归档','Packages'),other:t('其他','Other')});
 const topicNames=()=>({ocr:t('文字识别','OCR'),vision:t('图片处理','Images'),color:t('颜色','Color'),modelno:t('型号与编号','Model / ID'),product:t('商品','Products'),sheet:'Excel',annotation:t('图片标注','Annotations'),sport:t('运动训练','Sport'),pose:t('姿态动作','Pose'),video:t('视频','Video'),audit:t('核对','Review'),report:t('报告导出','Export'),trade:t('单据金额','Billing'),site:t('网站','Web'),local:t('离线','Offline'),data:t('统计图表','Charts'),warehouse:t('仓储物流','Logistics'),hardware:t('硬件','Hardware'),mobile:t('移动端','Mobile'),files:t('归档查重','File organization'),pdf:'PDF',chat:t('智能问答','AI chat')});
-const messages=()=>({denied:t('会话已失效，请从启动窗口重新打开。','Session expired. Reopen via the launcher.'),busy:t('正在扫描，请稍等。','Scan in progress.'),folder:t('目录不可用。请检查所有已选路径和权限。','Folder unavailable. Check paths and access.'),local:t('请选择本机上已下载的普通文件夹。','Choose a fully local directory.'),private:t('不能选择索引存储目录。','Choose a folder outside index storage.'),overlap:t('这个目录与已选目录重叠。','Folder overlaps an existing folder.'),cancelled:t('已取消，原索引已保留。','Cancelled. Previous index preserved.'),gone:t('文件已变化，请重新扫描。','Source changed. Please rescan.'),platform:t('当前环境不支持此操作。','Not available in this environment.'),offline:t('服务已关闭，请重新打开 ProjectBrain。','Reopen ProjectBrain to reconnect.'),failed:t('操作未完成，请检查文件和剩余空间。','Could not finish. Check files and disk space.')});
+const messages=()=>({nomodel:t('请使用包含本地问答模型的完整版本。','Install the complete offline package to use chat.'),chatlength:t('请填写 1–500 个字。','Enter 1–500 characters.'),chatfailed:t('生成失败，请清空对话后重试。','Could not finish. Clear the chat and try again.'),badimage:t('请选择 8 MB 以内的普通图片。','Choose a supported image up to 8 MB.'),noimages:t('缺少图片模型。','Image model unavailable.'),denied:t('会话已失效，请从启动窗口重新打开。','Session expired. Reopen via the launcher.'),busy:t('正在扫描，请稍等。','Scan in progress.'),folder:t('目录不可用。请检查所有已选路径和权限。','Folder unavailable. Check paths and access.'),local:t('请选择本机上已下载的普通文件夹。','Choose a fully local directory.'),private:t('不能选择索引存储目录。','Choose a folder outside index storage.'),overlap:t('这个目录与已选目录重叠。','Folder overlaps an existing folder.'),cancelled:t('已取消，原索引已保留。','Cancelled. Previous index preserved.'),gone:t('文件已变化，请重新扫描。','Source changed. Please rescan.'),platform:t('当前环境不支持此操作。','Not available in this environment.'),offline:t('服务已关闭，请重新打开 ProjectBrain。','Reopen ProjectBrain to reconnect.'),failed:t('操作未完成，请检查文件和剩余空间。','Could not finish. Check files and disk space.')});
 async function api(op,data={}){
  let r;try{r=await fetch('/api/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-ProjectBrain':key},body:JSON.stringify(data)})}catch{throw Error('offline')}
  const body=await r.json();if(body.error)throw Error(body.error);return body.data;
@@ -48,10 +48,10 @@ function draw(){
  const label=info.demo?t('示例库','Sample library'):t('个人库','My library');
  shell.innerHTML=`<aside class="sidebar"><div class="brand"><img src="/logo.svg" alt="" width="34">ProjectBrain</div>
  <button data-act="library" class="switch">${icon(info.demo?'layers':'local',18)}<span>${label}</span>${icon('more',16)}</button>
- <section><h4>${t('工作空间','WORKSPACE')}</h4>${['projects','files','match'].map(nav).join('')}</section>
- <section><h4>${t('管理工具','TOOLS')}</h4>${['dups','versions'].map(nav).join('')}</section>
+ <section><h4>${t('工作空间','WORKSPACE')}</h4>${['home','projects','files','images','assistant'].map(nav).join('')}</section>
+ <section><h4>${t('管理工具','TOOLS')}</h4>${['match','dups','versions','delivery'].map(nav).join('')}</section>
  <div class="spacer"></div>
- <button class="engine" data-act="settings"><i></i><span>${state.model&&info.embeddings?t('本地 AI 已就绪','Local AI ready'):t('本地索引','On-device index')}<small>${state.model?'Multilingual E5':t('关键词模式','Keyword mode')}</small></span>${icon('shield',17)}</button>
+ <button class="engine" data-act="settings"><i></i><span>${state.model&&info.embeddings?t('本地 AI 已就绪','Local AI ready'):t('本地索引','On-device index')}<small>${state.model?(state.chat?'Qwen · CLIP · E5':'Multilingual E5'):t('关键词模式','Keyword mode')}</small></span>${icon('shield',17)}</button>
  <section class="last">${nav('settings')}${ico('quit','exit',t('退出程序','Quit'))}</section></aside>
  <div data-act="hidenav" class="scrim"></div>
  <div class="main"><header>${ico('menu','menu',t('菜单','Menu'),'menu')}
@@ -72,6 +72,10 @@ function go(k,opts={}){
 function render(){
  const here=$('#content');if(!here)return;
  const id=++epoch;
+ if(page==='home')here.innerHTML=dashboard();
+ if(page==='delivery')here.innerHTML=deliveryPage();
+ if(page==='images')imagesPage(id,here).catch(error);
+ if(page==='assistant'){here.innerHTML=chatPage();paintChat()}
  if(page==='projects')here.innerHTML=projectPage();
  if(page==='files'||page==='search')searchPage(id,here).catch(error);
  if(page==='versions')here.innerHTML=versionsPage();
@@ -138,15 +142,15 @@ async function searchPage(id,here){
  here.innerHTML=body
 }
 function evidence(vs){
- const captions={guide:t('说明文件','Guide'),manifest:t('项目配置','Manifest'),tag:t('Git 标签','Git tag'),filename:t('文件名','Filename'),folder:t('目录名','Folder'),readme:'README',copy:t('仓库副本','Repository copy')};
- return `<div class="timeline">${vs.map(v=>`<button class="version" data-act="${v.fid?'file':v.project?'project':'noop'}" data-id="${v.fid||v.project||''}"><b>${v.v?'v'+esc(v.v):'—'}</b><span class="tag">${captions[v.source]}</span><small>${esc(v.name)}</small>${v.fid||v.project?icon('next',15):''}</button>`).join('')}</div>`
+ const captions={variant:t('稿件名称','Draft name'),guide:t('说明文件','Guide'),manifest:t('项目配置','Manifest'),tag:t('Git 标签','Git tag'),filename:t('文件名','Filename'),folder:t('目录名','Folder'),readme:'README',copy:t('仓库副本','Repository copy')};
+ return compareButton(vs)+`<div class="timeline">${vs.map(v=>`<button class="version" data-act="${v.fid?'file':v.project?'project':'noop'}" data-id="${v.fid||v.project||''}"><b>${v.v?(v.source==='variant'?'':'v')+esc(v.v):'—'}</b><span class="tag">${captions[v.source]}</span><small>${esc(v.name)}</small>${v.fid||v.project?icon('next',15):''}</button>`).join('')}</div>`
 }
 function versionsPage(){
  const ps=info.projects.filter(p=>p.versions.length);
- const groups=info.groups.filter(g=>g.versions.some(v=>v.project||!ps.some(p=>p.versions.some(x=>x.fid===v.fid))));
+ const groups=info.groups.filter(g=>g.versions.some(v=>v.source==='variant'||v.project||!ps.some(p=>p.versions.some(x=>x.fid===v.fid))));
  const blocks=ps.concat(groups);
  return heading(names().versions,blocks.length)+`<p class="lead">${t('根据本地配置、Git 标签和文件名整理。编号只表示版本线索，发布状态请在仓库核实。','Local manifests, tags and filenames provide clues. Confirm releases on the actual repository.')}</p>`+
- (blocks.length?blocks.map((p,i)=>`<details class="panel" ${i===0?'open':''}><summary>${icon('versions')}<b>${esc(title(p))}</b><span class="tag">${p.versions.length}</span>${icon('more',16)}</summary>${evidence(p.versions)}</details>`).join(''):empty('versions',t('暂未发现版本号','No version evidence'),t('支持 Git 标签、配置文件及 v1.2 命名。','Add versioned files, Git tags or manifests.')))
+ (blocks.length?blocks.map((p,i)=>`<details class="panel" ${i===0?'open':''}><summary>${icon('versions')}<b>${esc(title(p))}</b><span class="tag">${p.versions.length}</span>${icon('more',16)}</summary>${evidence(p.versions)}</details>`).join(''):empty('versions',t('暂未发现版本号','No version evidence'),t('支持 Git 标签、配置文件、v1.2 命名和“最终版”等稿件。','Supports tags, manifests, versioned files and draft names.')))
 }
 async function dupsPage(id,here){
  here.innerHTML=waitText();

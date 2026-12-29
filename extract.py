@@ -20,7 +20,8 @@ SKIP = set(('.git .svn .hg .idea .vs .vscode node_modules venv .venv site-packag
 SECRET = re.compile(r'^(\.env($|[.-])|\.netrc|\.npmrc|\.pypirc|\.git-credentials|id_rsa|id_ed25519|\.htpasswd|~\$|\.DS_Store|desktop\.ini|thumbs\.db)|(?:^|[_\-.])(passwd|passwords?|credentials?|secrets?|private[-_]?key|tokens?)(?:\.|$)|\.(?:pem|key|pfx|p12|kdbx|jks|keystore)$', re.I)
 SKIP.update({'_internal','_tcl_data','_tk_data','__pypackages__'})
 OMIT = {'package-lock.json','pnpm-lock.yaml','poetry.lock','yarn.lock','cargo.lock','composer.lock','uv.lock','pdm.lock','go.sum'}
-LIMIT = 10000
+LIMIT = 300000
+SKIP.update({'local-ai','.tox','.gitlab-runner'})
 logging.getLogger('pypdf').setLevel(logging.ERROR)
 
 def excluded(name):
@@ -58,7 +59,7 @@ def ooxml(p,ext):
         if ext=='docx':names=['word/document.xml']
         else:
             pat = r'ppt/slides/slide\d+\.xml' if ext=='pptx' else r'xl/worksheets/sheet\d+\.xml'
-            names = sorted(n for n in z.namelist() if re.fullmatch(pat,n))[:6]
+            names = sorted((n for n in z.namelist() if re.fullmatch(pat,n)),key=lambda s:int(re.search(r'\d+',s)[0]))[:32]
         strings=[]
         if ext=='xlsx' and 'xl/sharedStrings.xml' in z.namelist():
             for item in part('xl/sharedStrings.xml'):
@@ -92,17 +93,17 @@ def extract(p, size, kind):
                 if reader.is_encrypted:return '', 'locked'
                 text=''
                 for i, page in enumerate(reader.pages):
-                    if i>=6 or len(text)>=LIMIT:break
+                    if i>=80 or len(text)>=LIMIT:break
                     text+=(page.extract_text() or '')+'\n'
             else:text=ooxml(p,ext)
         elif ext in CODE | TEXT or p.name.lower() in ('readme','license','makefile','dockerfile','go.mod','gemfile'):
-            text=read_plain(p)
+            text=read_plain(p,1100000)
         else:return '', 'metadata'
         # Redact common inline assignments. This is not general PII detection.
         text=re.sub(r'(?i)((?:password|secret|api[_-]?key|access[_-]?token)["\x27]?\s*[:=]\s*)\S+',r'\1[…]',text)
         text=re.sub(r'(?i)(https?://)[^/\s]+@',r'\1',text)
-        text=clean(text)[:LIMIT]
-        return text, '' if text else 'empty'
+        text='\n'.join(clean(s) for s in text.splitlines() if s.strip())
+        return text[:LIMIT], ('partial' if len(text)>LIMIT else '') if text else 'empty'
     except Exception:
         return '', 'unreadable'
 

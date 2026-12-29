@@ -1,5 +1,6 @@
 """ProjectBrain desktop entry point. The browser stays on a loopback origin."""
 import argparse
+import base64
 import json
 import os
 import secrets
@@ -16,19 +17,22 @@ from pathlib import Path
 from library import Library,Problem,Stop,safe_root
 from semantic import Embedder
 from examples import ROOT as EXAMPLES
+from chat import Assistant
 
 HERE=Path(__file__).resolve().parent
 STATIC=HERE/'static'
-VERSION='1.0.0'
-DATA=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'ProjectBrain'
+VERSION='2.0.0'
+DATA=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'ProjectBrain-v2'
 MIMES={'index.html':'text/html','style.css':'text/css','app.js':'text/javascript','art.js':'text/javascript','logo.svg':'image/svg+xml'}
 
 MIMES['controls.js']='text/javascript'
+MIMES.update({'studio.js':'text/javascript','studio.css':'text/css'})
 
 class Controller:
     def __init__(self,home):
         self.home=Path(home)
         self.model=Embedder()
+        self.chat=Assistant()
         self.user=Library(home,self.model)
         self.demo=Library(home,self.model,True)
         self.active=self.user if self.user.info['roots'] else self.demo
@@ -48,6 +52,7 @@ class Controller:
     def start(self,lib,paths):
         with self.job_lock:
             if self.job['running']:raise Problem('busy')
+            self.chat.stop(True)
             self.stop.clear()
             seq=self.job['seq']+1
             status=dict(running=True,phase='walk',done=0,total=0,note='',seq=seq,error='',sample=lib.demo)
@@ -76,7 +81,7 @@ class Controller:
         if op=='status':return self.job
         if op=='state':
             return dict(info=lib.info,folders=self.user.info['roots'],job=self.job,model=not self.model.failed,
-                version=VERSION,canPick=bool(self.pick),home=str(self.home),prefs=self.prefs)
+                version=VERSION,canPick=bool(self.pick),home=str(self.home),prefs=self.prefs,chat=self.chat.available)
         if op=='prefs':
             updated=dict(en=bool(d.get('en')),layout='list' if d.get('layout')=='list' else 'grid',
                 starred=[x for x in d.get('starred',[]) if isinstance(x,str) and len(x)==16][:1000])
@@ -94,6 +99,7 @@ class Controller:
             return True
         if op in ('switch','scan','choose','remove','clear','add') and self.job['running']:raise Problem('busy')
         if op=='switch':
+            self.chat.stop(True)
             self.active=self.demo if d.get('demo') else self.user
             if self.active.demo:self.ensure_demo()
             return True
@@ -111,6 +117,23 @@ class Controller:
             return self.start(self.user,[r for r in paths if r!=root])
         if op=='clear':return self.start(self.user,[])
         if op=='scan':return self.start(lib,lib.info['roots'])
+        if op=='ask':
+            with self.job_lock:
+                if self.job['running'] or self.shutdown.is_set():raise Problem('busy')
+                return self.chat.ask(self.active,str(d.get('q','')),str(d.get('pid','')),bool(d.get('en')))
+        if op=='answer':return self.chat.peek()
+        if op=='stopchat':
+            self.chat.stop(bool(d.get('reset')))
+            return self.chat.peek()
+        if op=='images':
+            data=None
+            if d.get('data'):
+                try:data=base64.b64decode(d['data'],validate=True)
+                except (ValueError,TypeError):raise Problem('badimage')
+                if len(data)>8*1024**2:raise Problem('badimage')
+            return lib.images(str(d.get('q',''))[:160],str(d.get('id','')),data,max(0,int(d.get('page',0))))
+        if op=='preview':return lib.preview(str(d.get('id','')),bool(d.get('large')))
+        if op=='compare':return lib.compare(str(d.get('a','')),str(d.get('b','')))
         if op in ('query','brief'):
             return lib.query(str(d.get('q','')),str(d.get('kind','')),str(d.get('pid','')),max(0,min(2000,int(d.get('page',0)))),op=='brief')
         if op=='dups':return lib.duplicates(max(0,int(d.get('page',0))))
@@ -158,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(dict(error='denied'),code=403)
         try:
             size=int(self.headers.get('Content-Length','0'))
-            if size<2 or size>32768:raise Problem('request')
+            if size<2 or size>(12*1024**2 if self.path=='/api/images' else 32768):raise Problem('request')
             body=json.loads(self.rfile.read(size))
             if not isinstance(body,dict):raise Problem('request')
             result=self.server.control.api(self.path[5:],body)
@@ -239,6 +262,8 @@ def main():
         else:desktop(control,server)
     finally:
         control.stop.set()
+        control.shutdown.set()
+        control.chat.stop(True)
         if control.worker:control.worker.join(timeout=15)
         server.shutdown()
         server.server_close()

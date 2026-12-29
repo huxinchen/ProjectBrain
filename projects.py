@@ -17,7 +17,7 @@ BY_EXT={ext:lang for lang,es in LANGS.items() for ext in es.split()}
 TOOLS={'FastAPI':'fastapi','PyTorch':'torch','ONNX':'onnxruntime','Flask':'flask','Django':'django','React':'react',
        'Vue':'vue','Node.js':'express','OpenCV':'opencv|cv2','TensorFlow':'tensorflow','Electron':'electron','Next.js':r'next(?:\.js)?','SQLite':'sqlite3?','Vite':'vite','MediaPipe':'mediapipe','Tauri':'tauri'}
 TOPICS={
- 'ocr':r'(?i)\bocr\b|paddleocr|文字识别|票据|单据|回单|识别文字|扫描件|receipt',
+ 'ocr':r'(?i)(?<![a-z])ocr(?![a-z])|paddleocr|文字识别|票据|单据|回单|识别文字|扫描件|receipt',
  'sheet':r'(?i)excel|xlsx|表格|工作表|spreadsheet|电子表|出表',
  'product':r'(?i)sku|商品|电商|货品|product photo|catalog|上架|供应商',
  'vision':r'(?i)图像|图片|视觉|看图|照片|computer vision|image|opencv|视觉|拍照|photo',
@@ -36,7 +36,9 @@ TOPICS={
  'local':r'(?i)本地|离线|本机|offline|on.device|local.only',
  'data':r'(?i)统计|可视化|图表|dashboard|visualiz|仪表盘|看板|指标',
  'warehouse':r'(?i)发货|仓储|物流|快递|面单|出库|入库|warehouse|shipment|shipping',
- 'hardware':r'(?i)嵌入式|单片机|stm32|embedded|硬件|电路板|电路设计|pcb',
+ 'hardware':r'(?i)嵌入式|单片机|stm32|embedded|硬件|电路板|电路设计|pcb|焊点|plc',
+ 'crm':r'(?i)客户回访|客户管理|客户关系|线索跟进|客户跟进|crm\b|customer relations',
+ 'industrial':r'(?i)工业相机|工业检测|自动分拣|产线|工厂质检|industrial|缺陷检测|尺寸测量|焊点',
  'mobile':r'(?i)安卓|android|ios\b|小程序|flutter|mobile app',
  'chat':r'(?i)问答|聊天|对话|chatbot|rag\b|知识库|大模型|llm\b'
 }
@@ -59,7 +61,8 @@ def detect(names,has_git):
     if has_git:return 'git'
     if markers:return markers[0]
     if special_files:return special_files[0]
-    if any(x in names for x in ('readme','readme.md','readme.txt','readme.rst')) and (any(Path(x).suffix[1:] in BY_EXT for x in names) or names.intersection({'src','app','lib','static'})):return 'README'
+    if any(x in names for x in ('readme','readme.md','readme.txt','readme.rst')):return 'README'
+    if len([x for x in names if x.endswith(('.md','.txt','.docx','.xlsx','.pdf','.pptx','.mp4'))])>=2 and re.search(r'案例|项目|交付|提案|报价|报告|客户|proposal|portfolio',' '.join(names),re.I):return 'case'
     if names.intersection({'main.py','app.py','index.html','main.cpp','main.rs','main.go','index.js'}):return 'entry'
     return ''
 
@@ -167,7 +170,7 @@ def describe(p, files, demo=None):
     label=root.name
     # HTML headings and the first sentence of the main README are often localized.
     main=docs[0][1] if docs else ''
-    h=re.search(r'(?i)<h1[^>]*>(.*?)</h1>|^#\s+([^#\[\]<]{1,62})',main[:750])
+    h=re.search(r'(?i)<h1[^>]*>(.*?)</h1>|^#\s+([^#\[\]<\n]{1,62})',main[:750])
     p['alias']=clean(re.sub('<[^>]*>',' ',(h[1] or h[2])))[:70] if h else ''
     first=re.search(r'(?i)<p[^>]*>([^<]{8,180})</p>',main[:600])
     if first and re.search('[\u4e00-\u9fff]',first[1]):
@@ -190,6 +193,12 @@ def describe(p, files, demo=None):
     versions.sort(key=lambda a:sort_version(a['v']),reverse=True)
     clues= ' '.join([label,manifest,desc,about[:1450],' '.join(tech),' '.join(f['name'] for f in files[:35]),
         ' '.join(r['txt'][:180] for r in files[:25] if r['name'].lower().endswith('.md'))])
-    p.update(title=label,package=manifest,desc=desc,tech=tech[:9],topics=topics(clues),version=current,versions=versions[:100],
+    from insights import capabilities,inspect_source,audit_project,read_git
+    p.update(title=label,package=manifest,desc=desc,tech=tech[:9],version=current,versions=versions[:100],
         count=len(files),size=sum(r['size'] for r in files),mtime=max((r['modified'] for r in files),default=0))
-    return clean(label+' '+manifest+' '+' '.join(tech[:6])+' '+desc+' '+p.get('enDesc','')+' '+text[:400])
+    extra=' '.join(r['txt'][:350] for r in files[:16] if r['kind']=='doc' and not r['name'].endswith(('.json','.toml','.yml','.yaml')))
+    p['topics'],p['negative'],p['proof'],p['denied']=capabilities(clues[:6000]+'\n'+extra)
+    symbols=inspect_source(p,files)
+    audit_project(p,files)
+    read_git(p,files)
+    return clean(label+' '+manifest+' '+' '.join(p['tech'][:6])+' '+desc+' '+p.get('enDesc','')+' '+text[:300]+' '+symbols[:110])

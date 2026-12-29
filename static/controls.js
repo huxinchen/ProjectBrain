@@ -16,13 +16,14 @@ function matchPage(){
 function matchResults(){
  if(!matches)return '';
  const material=matches.files?.length?'<div class="sub">'+t('可能相关的文件','Related files')+'<span>'+t('仅供本地核对，分享前请脱敏。','Check for confidential data before sharing.')+'</span></div><div class="panel">'+matches.files.map(fileRow).join('')+'</div>':'';
- if(!matches.matches.length)return material||empty('match',t('没有找到可靠的匹配','No strong matches'),t('试试更具体的业务词，或添加相关项目目录。','Try a more specific description or add relevant folders.'));
+ if(!matches.matches.length)return material+empty('match',t('没有找到可靠的匹配','No strong matches'),t('试试更具体的业务词，或添加相关项目目录。','Try a more specific description or add relevant folders.'));
  return `<div class="sub">${t('候选项目','Candidates')} · ${matches.matches.length}<span>${t('仅供筛选，请逐项核实','Check each claim before sharing')}</span></div>`+
  matches.matches.map((m,i)=>{
   const p=project(m.id);if(!p)return '';
   const hit=m.hit.length?topicList(m.hit):m.words;
   return `<section class="panel result"><div class="headline">${art(p)}<div><h3>${esc(title(p))}</h3><p>${esc(desc(p))}</p></div></div>
   <div class="clue"><b>${t('匹配线索','Signals')}</b><span>${esc(sentence(hit)||t('项目简介语义接近','Related description'))}</span></div>
+  ${m.proof?.length?'<div class="clue"><b>'+t('资料摘录','Excerpts')+'</b><span>'+esc([...new Set(m.proof)].slice(0,2).join(' · '))+'</span></div>':''}
   <div class="clue"><b>${t('待核实','Verify')}</b><span>${esc(sentence(topicList(m.missing))||t('确认实际数据、验收标准和交付范围','Confirm data, acceptance criteria and scope'))}</span></div>
   <div class="actions">${btn('project','book',t('查看依据','Review evidence'),'',p.id)}${btn('draft','copy',t('生成介绍草稿','Draft introduction'),'',i)}</div></section>`
  }).join('')+material
@@ -45,7 +46,8 @@ function settingsPage(){
  <div class="actions">${btn('library','layers',t('切换库','Change library'))}${btn('scan','refresh',t('重新扫描','Rescan'),'primary')}</div></div>
  <div class="sub">${t('本地与隐私','Local data & privacy')}</div>
  <div class="panel inset policy"><p>${t('仅读取文件，不移动、不删除原件。索引包含路径、文本片段和向量，未加密，保存在','Read-only scanning. Paths, text excerpts and embeddings are stored unencrypted at')} <code>${esc(state.home)}</code></p>
- <p>${t('单库最多 50,000 个文件、1,500 个项目。最多提取 16,000 份文本的前 10,000 个字符。PDF 取前 6 页，Office 与 PDF 限 24 MB。图片与视频仅按文件名检索。','Limits per library · 50,000 files, 1,500 projects. Text previews use up to 10,000 characters from 16,000 files. PDF reads the first six pages. Office and PDF files up to 24 MB. Images and videos are indexed by name.')}</p>
+ <p>${t('单库最多 5 万个文件、1,500 个项目、16,000 份文本。每份最多 30 万字，全库正文上限约 1.1 亿字。PDF 最多 80 页，Office 与 PDF 限 24 MB。最多分析 600 张图片。','Limits per library · 50,000 files, 1,500 projects and 16,000 documents. Up to 300,000 characters per file and 110 million total. PDFs up to 80 pages. Office and PDF up to 24 MB. Up to 600 images.')}</p>
+ <p>${t('文字问答在本机按需启动，闲置 5 分钟释放模型。切换库或重新扫描会清空当前对话。上传的参考图仅用于本次本地检索。','On-device chat loads on demand and unloads after five idle minutes. Switching libraries or scanning clears the conversation. Reference images are used only for local search.')}</p>
  <p>${t('语义检索覆盖前 500 个项目和优先选出的 2,400 个文件开头。其余内容可按关键词检索。排除常见密钥文件、依赖目录与链接，仍请避开敏感目录。文件变化后需手动更新。','Semantic indexing covers up to 500 projects and 2,400 prioritized file openings. Keyword search remains available. Common secret files, dependencies and links are skipped. Avoid sensitive folders. Rescan manually after changes.')}</p>
  <div class="actions">${state.folders.length?btn('clear','',t('清空个人索引','Clear my index'),'danger'):''}${btn('quit','exit',t('退出程序','Quit'))}</div></div>
  <footer>ProjectBrain · v${esc(state.version)} · ${t('本地运行','Running locally')}</footer>`
@@ -72,7 +74,8 @@ function projectDialog(p){
  ${gitInfo?`<div class="info"><small>Git</small><span>${gitInfo}</span></div>`:''}
  ${tracked?'<div class="info"><small>origin</small><span>'+esc(tracked)+'</span></div>':''}
  ${same.length?`<p>${t('相同仓库','Same repository')} · ${same.map(x=>esc(x.path)).join(' / ')}</p>`:''}
- <div class="actions">${github(p)}${btn('reveal','folder',t('定位目录','Show folder'),'',p.id)}${btn('projectfiles','files',t('浏览文件','Browse files'),'primary',p.id)}</div>
+ <div class="actions">${btn('v2-askproject','assistant',t('问这个项目','Ask about project'),'',p.id)}${github(p)}${btn('reveal','folder',t('定位目录','Show folder'),'',p.id)}${btn('projectfiles','files',t('浏览文件','Browse files'),'primary',p.id)}</div>
+ ${projectInsights(p)}
  ${p.versions.length?`<div class="sub">${names().versions}</div>${evidence(p.versions)}`:''}
  <div class="sub">${t('项目资料','Project files')}</div><div id="evidence">${waitText()}</div>`,true);
  const id=++reqId;
@@ -83,18 +86,31 @@ function projectDialog(p){
  }).catch(error)
 }
 let fileDetail=null;
+function textPreview(f){
+ const content=f.text||'';
+ if(!content)return t('已索引文件名与路径。当前没有可读取的文本片段。','Name and path indexed. No text preview is available.');
+ const needle=page==='search'?q.trim().replace(/^["“]|["”]$/g,''):'';
+ const snippet=page==='search'?files.find(x=>x.id===f.id)?.snippet:'';
+ const hit=needle?content.toLowerCase().indexOf(needle.toLowerCase()):-1;
+ const pos=hit>=0?hit:snippet?content.indexOf(snippet):0;
+ const start=Math.max(0,pos-90),end=start+32000;
+ const slice=hit<0?esc(content.slice(start,end)):esc(content.slice(start,hit))+'<mark>'+esc(content.slice(hit,hit+needle.length))+'</mark>'+esc(content.slice(hit+needle.length,end));
+ return (start?'…':'')+slice+(content.length>end?'…':'')
+}
 async function showFile(id){
  const rid=++reqId;
  const f=await api('file',{id});if(rid!==reqId)return;
  fileDetail=f;
  popup(f.name,`<p class="path">${esc(f.path)}</p><div class="meta">${esc(date(f.modified))} · ${bytes(f.size)} · ${kinds()[f.kind]}</div>
  ${!f.unchanged?`<p class="warning">${t('原文件已变化或不可用，以下为上次扫描结果。','Source changed or unavailable. This preview is from the previous scan.')}</p>`:''}
- <div class="preview">${esc(f.text||t('已索引文件名与路径。当前没有可读取的文本片段。','Name and path indexed. No text preview is available.'))}</div>
- <div class="actions">${f.pid?btn('project','back',t('所属项目','Project'),'',f.pid):''}${btn('copypath','copy',t('复制路径','Copy path'))}${btn('reveal','folder',t('定位文件','Show file'),'primary',id)}</div>`,true)
+  ${f.kind==='image'&&f.unchanged?'<img class="fullphoto" data-thumb="'+id+'" alt="">':''}
+ <div class="preview">${textPreview(f)}</div>
+ <div class="actions">${f.pid?btn('project','back',t('所属项目','Project'),'',f.pid):''}${btn('copypath','copy',t('复制路径','Copy path'))}${btn('reveal','folder',t('定位文件','Show file'),'primary',id)}</div>`,true);
+ if(f.kind==='image')fillThumbs(modal,true)
 }
 function progress(j){
  const area=$('#progress');if(!area)return;
- const label={walk:t('扫描文件','Indexing files'),hash:t('核验重图与文件','Checking duplicates'),project:t('分析项目','Analyzing projects'),embed:t('生成语义索引','Embedding content'),save:t('正在保存','Saving')};
+ const label={visual:t('分析图片与文字','Reading images and text'),walk:t('扫描文件','Indexing files'),hash:t('核验重图与文件','Checking duplicates'),project:t('分析项目','Analyzing projects'),embed:t('生成语义索引','Embedding content'),save:t('正在保存','Saving')};
  area.innerHTML=`<div class="progress"><i class="spinner"></i><span>${j.sample?t('示例库 · ','Samples · '):''}${label[j.phase]||''}　${num(j.done||0)}${j.total?' / '+num(j.total):''}</span><small>${esc(j.note)}</small>${btn('cancel','',t('取消','Cancel'),'plain')}</div>`
 }
 async function watch(j){
@@ -114,12 +130,12 @@ async function watch(j){
 async function load(first){
  state=await api('state');info=state.info;prefs=state.prefs||{};
  en=!!prefs.en;layout=prefs.layout||'grid';document.documentElement.lang=en?'en':'zh-CN';
- if(first||!state.job.error){matches=null;brief='';go(info.files&&!info.projects.length?'files':'projects')}
+ if(first||!state.job.error){matches=null;brief='';resetStudio();go('home')}
  else draw();
  if(state.job.running)watch(state.job).catch(error)
 }
 async function startScan(op,d={}){
- const job=await api(op,d);close();await watch(job)
+ const job=await api(op,d);resetStudio();close();await watch(job)
 }
 function confirmAction(op,name,msg,d={}){
  pending={op,d};
@@ -128,6 +144,7 @@ function confirmAction(op,name,msg,d={}){
 async function copyText(str){await navigator.clipboard.writeText(str);toast(t('已复制','Copied'))}
 async function act(x,el){
  const id=el.dataset.id;
+ if(x.startsWith('v2-'))return studioAct(x,el);
  if(x==='close'){close();return}
  if(x==='nav'||x==='settings'){go(x==='nav'?id:'settings');return}
  if(x==='lang'){prefs.en=en=!en;document.documentElement.lang=en?'en':'zh-CN';draw();await persist();return}

@@ -1,34 +1,22 @@
-ProjectBrain 项目大脑 · 1.0.0 · Windows x64
+ProjectBrain 项目大脑 · 2.0.0 · Windows x64
 
-第一次使用
-完整解压，双击 ProjectBrain.exe。保留旁边的 _internal 文件夹。
-程序未做数字签名。请在信任来源后使用。Windows 需要默认浏览器，推荐近期的 Edge 或 Chrome。
-启动窗口会在浏览器中打开本机工作台。可以再次点击「打开工作台」。关闭启动窗口即可退出，单独关掉网页不会停止服务。
+首次使用
+解压完整压缩包，保留 ProjectBrain.exe、_internal 和 local-ai 的相对位置。双击 ProjectBrain.exe 后，默认浏览器会打开本机工作台。关闭启动窗口或在侧栏点退出即可停止服务。程序未签名，请确认来源可信。
 
-用一分钟试用
-1. 首次进入的是示例库，内置六组模拟案例资料。它们是功能演示，版本号、文件数量和技术说明仅用于举例。
-2. 在顶部输入「运动动作复盘」或「回单金额录入」。用 Ctrl K 聚焦搜索，按 Esc 返回。点击星形即可收藏。
-3. 点左侧「需求匹配」，选择示例需求或粘贴一段客户要求。查验项目依据、相关文件和待核实项，按需编辑介绍草稿。内容不会自动发给客户。
-4. 点「添加目录」，选择一个已下载到本机的项目文件夹。也可粘贴绝对路径。扫描成功后切换到个人库。通过左上角的库名称切换回来。
-5. 添加多个互不包含的目录。资料更新后点「更新索引」。取消扫描会保留上次完成的结果。未检测到项目的普通文件夹可在「全部文件」查找。
-6. 通过「索引设置」移除某个目录或清空个人索引。移除只清理程序记录。原始文件不会被移动、重命名或删除。
-7. 顶部 EN 切换英文界面，项目原文保留原语言。GitHub 图标只有点击后才会在外部打开链接。
+先用示例库练习
+1. 工作台显示最近项目和交付资料。点击图核，展开代码结构、版本和交付检查。演示项目和版本均为模拟资料。
+2. 点“图片搜索”，输入“红色的鞋子”或“iPhone 15”。点击“找相似”，也可以从电脑选择一张参考图。仅在本机计算，支持 8 MB 以内的常用图片格式。
+3. 点“本地问答”，问“哪个项目可以核对供应商的商品图片”，再问“它能检查什么”。展开参考资料核实。也能在项目详情里点“问这个项目”。
+4. 点“需求匹配”，试试“从一批 PDF 回单里提取单号和金额”。核对匹配线索和资料摘录再使用草稿。
+5. 点“版本记录”，选择两份文件并点“对比”。文字差异只覆盖已提取的片段。压缩包等没有文本时显示大小和修改时间。
 
-本地处理
-离线模型已包含在此包内。软件在 127.0.0.1 的随机端口运行，不需要账号或外部密钥。请勿把启动页面的临时地址分享给他人。
-原件以只读方式访问。路径、文件名、正文节选、预览和语义向量以未加密形式保存在 %LOCALAPPDATA%\ProjectBrain。请选择自己的资料，避开敏感目录。清空个人索引不会移除偏好或示例库。完全移除时，先退出程序，再处理该数据目录。
-扫描会跳过链接、部分依赖与缓存目录、常见敏感文件名及带离线属性的云端占位文件。请勿选择云端或映射网络目录。
-索引依赖文件元信息来复用文本。扫描过程中不要覆盖原件。若文件内容已修改但大小、时间等信息保持不变，可清空个人索引后重新添加。
+添加自己的文件
+点右上角“添加目录”，选择一个小型项目目录。首轮索引可能较慢，尤其是含大量图片时。之后在工作台点击“更新索引”手动刷新。全局搜索可输入单号、文件名、日期或一段描述，例如“上个月的报价”。用双引号搜索字面内容。
+程序只读扫描，重复文件工具不会清理、移动或覆盖原件。Git 变更根据扫描时能读取的本地文件、索引和提交计算。不会执行项目脚本，也不会联网同步仓库。交付检查按名称和类型识别材料，找到文件也需要人工验收。
 
-范围与限制
-- 项目识别使用 Git、工程配置和常见入口文件。工作树外部的 Git 目录不追踪。只显示本地可见的 Git 信息及版本号来源，不查询云端，不判断未提交改动，也不会自动选定最终版。
-- 不同文件名同样能查重。先按大小筛选，再比较完整 SHA-256，忽略空文件及同一硬链接。仅检查完全相同的内容，不做相似图片识别。
-- 每个库最多 50,000 个文件、1,500 个项目。最多 16,000 个文件的正文节选，优先保留项目说明，每份上限 10,000 个字符。
-- 支持常见源码、Markdown、TXT、CSV、DOCX、XLSX、PPTX 及可提取文字的 PDF。Office 和 PDF 限 24 MB，最多前 6 个工作表、幻灯片或 PDF 页。大文档、加密文件、图片、视频及压缩包可能只有文件名与路径。
-- 前 500 个项目和优先选出的 2,400 个文件使用本地向量检索。每条取标题或内容开头，最多 160 个模型词元。模型不可用时回退为关键词和规则匹配。
-- 推荐结果和介绍稿来自本地检索与模板。请核实实际能力、保密要求和授权范围，再对外使用。
+模型与隐私
+内置本地多语言搜索、图片检索、文字识别和 Qwen3-VL 2B 文字问答。首次提问需加载模型。对话在内存中，切换项目范围、扫描、清空对话或退出会重置。模型可能误判、遗漏或生成不准确的结论。索引中不可信的文字也可能影响回答。
+个人库与示例库分开。2.0 使用 %LOCALAPPDATA%\ProjectBrain-v2，独立于 1.0。旧版目录需要重新选择。索引含路径、文本、OCR、向量等未加密信息，请避开敏感资料。可在“索引设置”中移除目录或清空个人索引。点击项目 GitHub 链接会在外部浏览器访问对应网站。
 
-Quick start
-Extract the entire folder and run ProjectBrain.exe on Windows x64. Keep the _internal folder. The executable is unsigned. It opens a local tab in your default browser. Close the launcher to quit.
-Select EN. Search the six sample cases, try Brief matcher, or choose Add folder to create your own index. Use the library selector to return to the samples. Press Ctrl K to search. Rescan after changes.
-The app keeps paths, text extracts and embeddings unencrypted under %LOCALAPPDATA%\ProjectBrain. Avoid sensitive, online-only and network folders. Clearing the personal index does not affect the originals. Only exact duplicates are detected. Version names are hints. Verify drafts and candidate matches before sharing them. See README.md for indexing limits and components.
+范围
+每库最多 5 万个文件、1,500 个项目、16,000 份正文、600 张符合条件的近期图片。单份文本最多 30 万字。PDF 取前 80 页，Office 与 PDF 限 24 MB。代码结构支持 Python、JavaScript、TypeScript 等，按项目最多解析 100 个小型源文件。图片内容检索支持常用中文词和英语。视频按文件名检索。更多限制与构建说明见 README.md。
