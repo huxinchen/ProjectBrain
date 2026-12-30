@@ -1,25 +1,43 @@
-# ProjectBrain
+<div align="center">
+  <img src="../static/logo.svg" width="64" alt="ProjectBrain" />
+  <h1>ProjectBrain</h1>
+  <p><strong>Describe a project, document or picture to find it on your PC. Open the original to check the details.</strong></p>
+  <p>v2.1.1 · Windows x64 · English / 中文 · Runs offline · MIT</p>
+  <p><a href="https://github.com/huxinchen/ProjectBrain/releases/download/v2.1.1/ProjectBrain-2.1.1-Windows-x64.zip"><strong>Download for Windows x64 (1.42 GB)</strong></a> · <a href="README.md">中文</a> · <a href="../README.md">Run from source</a></p>
+</div>
 
-**Paste a client brief to rediscover relevant projects, documents and deliverables on your own PC.**
+**“Which project did we use to check supplier photos?”** Ask the AI assistant in the sample library, then open the cited files to check the answer. Paste a new client request into **Brief matcher** to find work you can reuse.
 
-[Download for Windows x64 · 122 MB](https://github.com/huxinchen/ProjectBrain/releases/download/v1.0.0/ProjectBrain-1.0.0-Windows-x64.zip) · [中文](README.md) · [Build from source](../README.md) · [MIT license](../LICENSE)
+![Six sample projects with descriptions, versions and technology tags](media/projects-en.png)
 
-![Sample project library with six cases, suggested technology tags and linked repositories](media/projects-en.png)
+## Quick start
 
-## Try the six sample cases
+1. [Download the Windows ZIP](https://github.com/huxinchen/ProjectBrain/releases/tag/v2.1.1) and extract the entire archive. Keep `_internal` and `local-ai` next to `ProjectBrain.exe`. Run the unsigned executable to open the local dashboard in your browser. No Python installation, account or API key is required.
+2. Select **EN**. In the sample library, press **Ctrl K** and try “review badminton training.” In **Image search**, try “blue sneaker” or select a reference picture to find similar images.
+3. Choose **Add folder** and start with a small folder. After indexing, open it in **Folders**. The search bar now searches that folder and its subfolders. Choose **All files** to search the library again.
+4. Open a project in **Projects** and select **Ask about project** to focus the conversation. Rescan after changing files or enable automatic refresh in settings.
 
-1. Extract the entire Windows ZIP, keep the adjacent `_internal` directory and run `ProjectBrain.exe`. The executable is unsigned. The portable package includes the local multilingual E5 model. No account or API key is needed.
-2. Select **EN**, press **Ctrl K** and type “review badminton training.” Open the project to see the evidence behind a version number and inspect the indexed files.
-3. In **Brief matcher**, try “Check supplier photos for incorrect colors and model numbers, then export an Excel report.” Review the suggested projects, missing requirements and related documents. Edit the draft before sharing it.
-4. Choose **Add folder** to index a local folder. Select **Rescan** after changes. Close the small launcher window to stop the local service.
+**Why is a folder missing from Projects?** **Folders** lists every root you add. **Projects** recognizes projects using local Git metadata, manifests and entry points. You can search a regular document folder directly in **Folders**. The folder filter applies to file search. The AI assistant offers **Whole library** or an individual recognized project.
 
-## Scope and privacy
+## What you can do
 
-- Project cards use local Git metadata, manifests and entry points. GitHub links open on request. Version hints come from local records and do not indicate live publication status.
-- Search uses filenames, paths, text excerpts and multilingual embeddings. Images and videos are searched by name and path only. Exact duplicate checks use file size and SHA-256. The app never reorganizes or deletes your originals.
-- Index records including paths, text excerpts and embeddings are stored **unencrypted** under `%LOCALAPPDATA%\ProjectBrain`. Skip sensitive folders. Clear the personal index in **Index settings**.
-- Up to 50,000 files and 1,500 recognized projects per library. Semantic search covers up to 500 projects and the opening text of 2,400 prioritized files. [How indexing and matching work](../README.md).
+| Task | How it works |
+| --- | --- |
+| Find a quote, contract or deliverable | Search by name, date, phrase or description across code, PDFs, Word, Excel and PowerPoint files |
+| Find product photos | Enter a description, a model number or text visible in a picture, or use a reference image |
+| Review past work | Ask questions, open cited excerpts, inspect code outlines and local Git changes, and compare text from two versions |
+| Prepare a proposal or delivery | Match a brief to past projects, check for missing materials and edit a portfolio draft |
+| Organize loose files | Preview the plan before confirming moves. Undo works by batch and skips changed or conflicting files |
+| Find duplicates | Check matching sizes and verify contents with SHA-256. Duplicate checks leave files in place |
 
-[Release files and checksums](https://github.com/huxinchen/ProjectBrain/releases/tag/v1.0.0) · [Report an issue](https://github.com/huxinchen/ProjectBrain/issues/new)
+## Setup and privacy
 
-If this saves you a search through old folders, a GitHub star is appreciated. Please remove any sensitive paths or client information from issue reports.
+- The portable ZIP includes E5, CLIP, OCR and Qwen models. CPU-only mode is supported. We recommend 16 GB of RAM and 5 GB of free disk space. Initial indexing can take time, especially for large photo collections.
+- Scans are read-only. Search and inference run locally. External links open the corresponding websites. Paths, excerpts, OCR results and embeddings are stored **unencrypted** in `%LOCALAPPDATA%\ProjectBrain-v2`. Skip sensitive folders.
+- Confirmed filing moves originals to `ProjectBrain-Sorted` inside the selected folder. This can break references in other apps. Removing a folder or clearing the index drops its undo history.
+- Each library supports up to 50,000 files and 1,500 projects. Image analysis prioritizes up to 600 recent pictures. Check generated answers, matches and delivery suggestions against the originals. [Limits and third-party components](../README.md)
+- Upgrading from 1.0 requires adding your folders again. From 2.0, keep the index and rescan once. Version 2.1.1 rebuilds missing search embeddings from saved excerpts at startup.
+
+[Release files and SHA-256 checksums](https://github.com/huxinchen/ProjectBrain/releases/tag/v2.1.1) · [MIT license](../LICENSE) · [Report an issue](https://github.com/huxinchen/ProjectBrain/issues/new)
+
+If ProjectBrain helped you find an old project, a GitHub **Star** is appreciated. Please remove client information and personal paths from issue reports.
